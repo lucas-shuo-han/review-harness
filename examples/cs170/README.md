@@ -2,6 +2,8 @@
 
 一个只见过 `review-harness` skill、装着 `starter/` 的新会话，只拿 CS170 Fall 2026 官方材料（无教学对话）做出来的东西。完整过程、时间线与教训见 [`../../docs/TESTING.md`](../../docs/TESTING.md)。
 
+在线浏览：<https://lucas-shuo-han.github.io/cs170/>
+
 | 文件 | 说明 |
 |---|---|
 | `cs170-graphs.pdf` | 4 页双栏 Review Sheet。PDF 半场走完了 audit（Gemini 发现并修 7 处）→ verify（`NO ERRORS`）门禁 |

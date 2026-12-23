@@ -503,8 +503,10 @@ Master Chat 工单（或官方材料冷启动）
   optimization · training-practice · architecture · attention · post-training · generative-models · practice
 - **CS61B**：<https://www.ocf.berkeley.edu/~lucashan/cs61b/>
   search-trees · hashing-tries · sorting
-- **CS70 Final Review Hub（70hub）**：本地形态（Student Mode + Developer Mode + 证据系统；M1 通过创意总监终审 28/30）
-- **CS170（skill 泛化测试样张）**：见仓库 `examples/cs170/` 与 `docs/TESTING.md`
+- **CS70 Final Review Hub（70hub）**：<https://lucas-shuo-han.github.io/cs70/>
+  Student Mode + Developer Mode + 证据系统；M1 通过创意总监终审 28/30
+- **CS170（skill 泛化测试样张）**：<https://lucas-shuo-han.github.io/cs170/>
+  样张与完整记录见仓库 `examples/cs170/` 与 `docs/TESTING.md`
 
 ### 5. 质量红线
 

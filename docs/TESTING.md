@@ -113,6 +113,8 @@ Gemini 网页版调用（不含被限流/拒答重试、verify web 被掐掉的 
 
 ## 样张（`examples/cs170/`）
 
+在线样张：<https://lucas-shuo-han.github.io/cs170/>（试跑结束后由作者发布；上文「不发布上线」是当时试跑的约束）。
+
 - `cs170-graphs.pdf` —— 4 页 Review Sheet（PDF 半场过了 audit + verify `NO ERRORS`）
 - `graphs.html` —— `deploy_build.py` restyle 的交互复习页（7 节、4 widget、46 beats；过 webaudit 与真实浏览器 QA 含 widget 冒烟；未做独立 verify web）
 - `outline.md` —— Gemini 产出的结构大纲；`qa.json` —— `check_page.cjs` 结果（已去掉本机路径）；`screenshots/` —— 桌面与手机截图
