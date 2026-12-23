@@ -1,20 +1,24 @@
 # review-harness
 
-> **One Session, One Chat, One Archive.**
-> 把每一次认真学过的 Session，变成可归档、可蒸馏、可复习、可发布的知识资产。
+**One Session, One Chat, One Archive.** 把每一次认真学过的 Session，变成可归档、可蒸馏、可复习、可发布的知识资产。
 
-期末周同时复习四门 CS 课的时候，我们踩过一个很典型的坑：花了好几天做了一个巨大的复习产品（DAG、90 个模块、学生模式、开发者模式一应俱全），结果「复习基础设施建设进度条」走得飞快，「脑子里真正会了的东西」几乎没动。
+review-harness 是一条面向期末复习的资料生产流水线：一个 Session 对应一个独立 AI 教学对话和一份无损归档；归档被蒸馏成精炼笔记，再由强模型写成 **Review Sheet（PDF）** 与 **Interactive Review Page（HTML）**。只有通过独立审稿（`NO ERRORS`）和真实浏览器验收的产物，才允许发布。
 
-于是我们把它收回来，做成一条极简流水线：
+它不替你学习，只负责让学过的东西不散掉。
 
-- **学习前**：Master Chat 把「今天学什么、学到什么程度、怎么学」写成一张工单；
-- **学习中**：一个 Session 一个独立 AI 对话，低认知损耗的自适应教学（L1–L3 × D1–D4）；
-- **学习后**：会话无损归档 `raw/` → 蒸馏知识资产 → 生成并独立审核 **Review Sheet（PDF）** 与 **Interactive Review Page（HTML）**；
-- **只有通过独立审核（`NO ERRORS`）和真实浏览器验收的产物才允许发布。**
+> 它源于一次教训：期末周我们花了好几天搭了一个庞大的复习 Hub（DAG、90 个模块、学生模式、开发者模式一应俱全），结果「基础设施建设」进度飞快，「脑子里真正会了的东西」几乎没动。于是把摊子收成这条只保留必要环节的流水线。
 
-这套流程已经跑出过 CS61C、EECS 182、CS61B 的复习页（PDF + 网页）和一个 CS70 Review Hub，也用只在 skill 里「见过」这套流程的新 Qoder 会话在 CS170 上做了泛化测试。
+## 产出
 
-## 全景
+| 产物 | 形态 | 要点 |
+|---|---|---|
+| **Review Sheet** | 双栏 PDF，约 4 页 | 小抄式复习表：定义、定理、`Pitfall / Why / Example`、算好的例子、TikZ 小图；`★` 标出 cheat-sheet 候选 |
+| **Interactive Review Page** | 单文件 HTML | 一条叙事线滚到底；Times New Roman + MathJax SVG；question-first 滚动揭示（先给问题，再滚才一块块出答案）；内置无依赖交互控件；390px 无横向溢出、0 JS 报错 |
+| **私人知识资产** | `raw/` + `notes` | 原始对话一字不改；笔记带 `USER #n` 引用与卡点记录；Mastered / Covered / Deepening Backlog。不公开 |
+
+再往上是整门课的形态 **Review Hub（70hub）**：Student Mode（诊断 → 个性化路径 → 工单 → 自适应重规划）+ Developer Mode（知识图谱 / registry / prompts / specs）+ opt-in 哈希链证据。这条流水线负责为它生产内容。
+
+## 工作流程
 
 ```mermaid
 flowchart TB
@@ -32,30 +36,30 @@ flowchart TB
         P1["定目标 · 诊断薄弱点"]:::plan --> P2["Work Order 工单<br/>学什么 · 学到什么程度 · 怎么学"]:::plan
     end
 
-    subgraph L["② 学习 · 一个 Session 一个 Chat"]
+    subgraph L["② 学习 · 一个 Session 一个独立对话"]
         direction LR
-        L1["独立教学 Chat<br/>L1–L3 × D1–D4 自适应"]:::learn --> L2["追问 · 自测 · 卡点"]:::learn
+        L1["独立教学对话<br/>由浅入深 · 卡住就换讲法"]:::learn --> L2["追问 · 自测 · 记录卡点"]:::learn
     end
 
     subgraph A["③ 归档 · 无损"]
-        A1["raw/&lt;ID&gt;.md<br/>逐字对话 · USER #n 引用"]:::keep
+        A1["raw/&lt;ID&gt;.md<br/>对话原文 · 只读不改"]:::keep
     end
 
-    subgraph D["④ 蒸馏 · 弱模型分块"]
+    subgraph D["④ 蒸馏 · 分块提炼"]
         direction LR
-        D1["Map：分块提取<br/>定义 · 定理 · 陷阱 · 卡点"]:::dist --> D2["Reduce：notes00.md<br/>精炼摘要 ≤ ~10K 字符"]:::dist
+        D1["分块阅读<br/>定义 · 定理 · 易错点 · 卡点"]:::dist --> D2["精炼笔记 notes00.md<br/>约 10K 字符"]:::dist
     end
 
-    subgraph R["⑤ 生产 · 强模型写正文 + 弱模型画图"]
+    subgraph R["⑤ 生产 · 强模型写作 + 弱模型画图"]
         direction LR
-        PDF["Review Sheet（PDF）<br/>outline → sections → TikZ → 组装"]:::prod
-        WEB["Interactive Review Page（HTML）<br/>storyboard → webtext → widgets → build"]:::prod
+        PDF["Review Sheet · PDF<br/>定大纲 → 逐节写 → TikZ 画图 → 双栏排版"]:::prod
+        WEB["Interactive Review Page · HTML<br/>分镜 → 逐节写 → 交互控件 → 拼装"]:::prod
     end
 
-    G1{{"⑥ 独立门禁 verify.py<br/>全部 NO ERRORS ?"}}:::gate
-    G2["⑦ 真实浏览器验收<br/>check_page.cjs"]:::gate
-    FIX["自动修复<br/>findings → OLD/NEW 改源<br/>重编译 / 重建 → 删旧分片"]:::fix
-    PUB["发布 / 归档<br/>deploy/&lt;course&gt;/"]:::pub
+    G1{{"⑥ 独立审稿<br/>全部 NO ERRORS ?"}}:::gate
+    FIX["按审稿意见修复<br/>重新送审"]:::fix
+    G2["⑦ 浏览器验收<br/>check_page.cjs"]:::gate
+    PUB["⑧ 发布 / 存档<br/>deploy/&lt;course&gt;/"]:::pub
 
     P2 --> L1
     L2 --> A1
@@ -64,10 +68,10 @@ flowchart TB
     D2 --> WEB
     PDF --> G1
     WEB --> G1
-    G1 -->|"PASS"| G2
-    G1 -.->|"FAIL"| FIX
+    G1 -->|"通过"| G2
+    G1 -.->|"发现问题"| FIX
     FIX -.-> G1
-    G2 -->|"全项 PASS"| PUB
+    G2 -->|"全项通过"| PUB
 
     style P fill:#fffaf2,stroke:#e0c48a
     style L fill:#f7fafd,stroke:#b9cde2
@@ -76,11 +80,27 @@ flowchart TB
     style R fill:#fbf8fd,stroke:#cdb9dd
 ```
 
-默认实现：强 Chat = Gemini 网页版（`web_chat.js`），本地模型 = DeepSeek（`q.js`），调度 Agent = Qoder。三个角色都可以换，见「泛化」。
+1. **规划**：Master Chat 写一张 Work Order——学什么、学到什么深度、怎么学。
+2. **学习**：一个 Session 一个独立教学对话（讲解深度 L1–L3，掌握目标 D1–D4）。
+3. **归档**：对话原文一字不改进 `raw/`，此后只读。
+4. **蒸馏**：便宜模型分块读原文，揉成精炼 `notes00.md`（约 10K 字符）。
+5. **生产**：强模型定大纲、逐节写正文；弱模型画 TikZ 图、写交互控件；组装成 PDF 与网页。
+6. **审稿**：换一个「审稿人」逐条挑错（公式、数字、措辞），修完再审，直到 `NO ERRORS`。
+7. **验收**：真实 Chrome 滚完整页、操作每个控件、切 390px 手机宽度，检查字体 / 公式 / 揭示逻辑 / 0 报错。
+8. **发布**：全过之后进 `deploy/<course>/`。
 
-## 一条命令跑完闭环
+默认分工：强 Chat = Gemini 网页版，本地模型 = DeepSeek（GLM 可选），调度 Agent = Qoder。三者均可替换，见「泛化」。
 
-`python run_all.py <ID> all` 按下面的顺序跑完整个生产闭环：任一步失败就停，只有退出码为 0 才算全部通过；verify 一旦 FAIL，自动把失败分片的意见交给强 Chat 出 `OLD/NEW` 修复 → 重编译/重建 → 删旧分片 → 重审（默认最多 2 轮额外重审）。中途被杀掉就重跑同一条命令，已完成产物自动跳过。
+## 一条命令的闭环
+
+`python run_all.py <ID> all` 把生产、审稿、验收串成闭环：任一步失败即停，退出码 0 才代表全部通过。
+
+- 审稿 FAIL 时自动收集失败分片的意见 → 让强 Chat 给出 `OLD/NEW` 修复 → 重编译 / 重建 → 删旧审核产物 → 重审（默认最多再 2 轮）；
+- 中途中断可直接重跑同一条命令，已完成产物自动跳过。
+
+```bash
+python run_all.py CS170-GRAPH all     # 或 pdf / web 分段；--max-rounds N；--no-deploy
+```
 
 ```mermaid
 flowchart TB
@@ -91,41 +111,37 @@ flowchart TB
     classDef qa fill:#eaf1ea,stroke:#3e6b48,color:#23402a,stroke-width:1.5px
     classDef pub fill:#1f4e79,stroke:#14314f,color:#ffffff,stroke-width:2px
 
-    subgraph SP["PDF 半场 · pipe.py"]
+    subgraph SP["PDF 这一半"]
         direction LR
-        P1["outline"]:::pdf --> P2["sections"]:::pdf --> P3["figs<br/>DeepSeek TikZ"]:::pdf --> P4["assemble<br/>tectonic → S01.pdf"]:::pdf --> P5["audit<br/>≤15.6K 分块"]:::pdf --> P6["fix<br/>OLD/NEW"]:::pdf
+        P1["定大纲<br/>outline"]:::pdf --> P2["逐节写<br/>sections"]:::pdf --> P3["画图<br/>figs"]:::pdf --> P4["排成 PDF<br/>assemble"]:::pdf --> P5["初审<br/>audit"]:::pdf --> P6["修补<br/>fix"]:::pdf
     end
 
-    subgraph SW["Web 半场 · pipe.py"]
+    subgraph SW["网页这一半"]
         direction LR
-        W1["story"]:::web --> W2["webtext"]:::web --> W3["widgets<br/>DeepSeek 默认"]:::web --> W4["build<br/>page.html"]:::web --> W5["webaudit"]:::web --> W6["webfix<br/>重新 build"]:::web
+        W1["写分镜<br/>story"]:::web --> W2["逐节写<br/>webtext"]:::web --> W3["做交互控件<br/>widgets"]:::web --> W4["拼成网页<br/>build"]:::web --> W5["初审<br/>webaudit"]:::web --> W6["修补<br/>webfix"]:::web
     end
 
-    VP{{"verify.py pdf<br/>GATE ?"}}:::gate
-    VW{{"verify.py web<br/>GATE ?"}}:::gate
-    FP["自动修复（≤2 轮）<br/>findings → 改 tex<br/>tectonic 重编译<br/>删失败分片旧产物"]:::fix
-    FW["自动修复（≤2 轮）<br/>findings → 改 S*.out / W*.html<br/>重建<br/>删失败分片旧产物"]:::fix
-    QA["check_page.cjs<br/>Times New Roman · MathJax · question-first 揭示<br/>390px 溢出 · PDF 健在 · widget 冒烟"]:::qa
-    PUB["deploy_build.py<br/>deploy/&lt;course&gt;/"]:::pub
-    DONE(("exit 0<br/>全部门禁通过")):::pub
+    VP{{"二审：PDF 真的没错？<br/>verify.py pdf"}}:::gate
+    VW{{"二审：网页真的没错？<br/>verify.py web"}}:::gate
+    FP["自动修复（最多再来 2 轮）<br/>问题贴回去改 → 重编译<br/>删掉旧的审核结果 → 重审"]:::fix
+    FW["自动修复（最多再来 2 轮）<br/>问题贴回去改 → 重新拼网页<br/>删掉旧的审核结果 → 重审"]:::fix
+    QA["浏览器验收<br/>check_page.cjs<br/>字体 · 公式 · 逐块揭示 · 手机宽度 · 控件冒烟"]:::qa
+    PUB["组装发布目录<br/>deploy_build.py → deploy/&lt;course&gt;/"]:::pub
+    DONE(("退出码 0<br/>全部门禁通过")):::pub
 
     P6 --> VP
-    VP -->|"PASS"| W1
-    VP -.->|"FAIL"| FP
+    VP -->|"过了"| W1
+    VP -.->|"没过"| FP
     FP -.-> VP
     W6 --> VW
-    VW -->|"PASS"| PUB
-    VW -.->|"FAIL"| FW
+    VW -->|"过了"| PUB
+    VW -.->|"没过"| FW
     FW -.-> VW
     PUB --> QA
-    QA -->|"PASS"| DONE
+    QA -->|"全项通过"| DONE
 
     style SP fill:#fffaf2,stroke:#e0c48a
     style SW fill:#f4f9fd,stroke:#b9cde2
-```
-
-```bash
-python run_all.py CS170-GRAPH all        # 或 pdf / web 分段；--max-rounds N；--no-deploy
 ```
 
 ## Session 状态机
@@ -141,149 +157,117 @@ stateDiagram-v2
     state "published · 已发布" as published
 
     [*] --> planned
-    planned --> dispatched: 工单下发到独立教学 Chat
+    planned --> dispatched: 工单下发到独立教学对话
     dispatched --> studied: 学完 · 卡点记入笔记
-    studied --> archived: raw/ 逐字落盘 + USER #n
-    archived --> distilled: Map 分块 → Reduce 成 notes00.md
-    distilled --> published: Review Sheet + 复习页过门禁
+    studied --> archived: 原文进 raw/ · USER #n 引用
+    archived --> distilled: 分块读 → 揉成精炼笔记
+    distilled --> published: PDF 与网页过审稿 + 浏览器验收
     published --> [*]
 
     note right of archived
         raw/ 冻结：只读不写
     end note
     note right of distilled
-        门禁：verify 全部 NO ERRORS
-        + check_page 全项 PASS
+        门禁：审稿人全部 NO ERRORS
+        + check_page 全项通过
     end note
 ```
 
-每次只往前走一步。有教学对话走「归档 → 蒸馏」；没有对话、只有官方材料时跳过前两步，直接写精炼 `notes00.md` 冷启动。
+每次只前进一步；`raw/` 到 archived 即冻结。有教学对话走「归档 → 蒸馏」；只有官方材料时跳过前两步，直接写精炼 `notes00.md` 冷启动。
 
 ## 泛化：换 Agent、换 Chat、换本地模型
 
-流水线只认**三个角色**，不认厂商。默认配置是作者的环境，但换掉其中任何一个都只改配置或换一个薄适配器，不动 skill 和流水线逻辑。
+流水线只依赖三个**角色**，不绑定厂商。默认实现只是作者的环境；换角色只改配置或写一个薄适配器，`skill/` 与脚本逻辑不动。
 
-| 角色 | 干什么 | 默认实现 | 可以换成 |
+| 角色 | 负责 | 默认 | 可换成 |
 |---|---|---|---|
-| **调度 Agent** | 读 skill、跑脚本、看日志和截图、修版式 | Qoder | Claude Code、Codex CLI、Cursor、Cline、Aider、Gemini CLI……任何能读文件、跑命令、看图的 agent |
-| **强 Chat** | 所有要发表的句子 + 结构化阶段（outline / audit / story / webaudit / verify） | Gemini 网页版 + `web_chat.js` | **豆包专家模式**、Claude、ChatGPT、Kimi、DeepSeek 网页版，或任意 API |
-| **本地模型** | TikZ 图（默认 DeepSeek）、交互 widget（默认 DeepSeek，可 GLM） | Qoder CLI + `q.js` | 任何 CLI 模型（Claude Code、Codex、Gemini CLI、Ollama……），写个 10 行 wrapper |
+| **调度 Agent** | 读 skill、执行脚本、看日志与截图、修版式 | Qoder | Claude Code、Codex CLI、Cursor、Cline、Aider、Gemini CLI……任何能读文件、跑命令、看图的 agent |
+| **强 Chat** | 所有发表文字 + 结构化阶段（outline / audit / story / webaudit / verify） | Gemini 网页版 + `web_chat.js` | **豆包专家模式**、Claude、ChatGPT、Kimi、DeepSeek 网页版，或任意 API |
+| **本地模型** | TikZ 图、交互控件（widgets） | Qoder CLI + `q.js`（DeepSeek，GLM 可选） | 任何 CLI 模型（Claude Code、Codex、Gemini CLI、Ollama……），写个 10 行 wrapper |
 
-### 换强 Chat：写一个发送适配器（以豆包专家模式为例）
-
-所有「chat」调用都走 `pipe.chat()` → `node <WEB_CHAT_JS> send <site> <prompt-file> <out-file> --timeout <min> [--title t | --delete] [--no-model]`。`WEB_CHAT_JS` 指向你的适配器即可，契约只有四条：
-
-- 把 `<prompt-file>` 的内容交给模型，把回复写进 `<out-file>`（UTF-8），stdout 打印一行含 `SAVED` 就算成功；退出码非 0 或没写文件 = 该次失败（`pipe` 会重试或报错）。
-- `<site>` 是通道名：`gemini` = 正文/审计通道，`gpt` = 结构化 Markdown 通道（outline / audit / story / webaudit / verify）。默认 `ALLOW_GPT=0` 时 `pipe` 把两者都路由到 `gemini`，并要求回复是 fenced Markdown 源（`unfence()` 自动剥围栏）。**适配器可以无视 site**，固定转发给豆包专家模式；也可以按 site 路由给两个不同模型（比如正文一个、审稿/大纲一个）。
-- `--delete`（用完即删会话，保持通道干净）、`--title <t>`（给会话命名）、`--no-model`（用页面默认模型）都可以按需实现或直接忽略；`--timeout <minutes>` 是建议超时。
-- 回复只要是纯 Markdown / 纯文本即可。默认 Gemini 实现里的 `clean_reply()` 清洗 UI 标签、`google.com/sorry` 限流识别是 Gemini 专用的；你的适配器遇到验证码/限流就退出非 0 并在 stderr 写清原因。
+**换强 Chat（以豆包专家模式为例）**：`WEB_CHAT_JS` 指向适配器即可。契约：`send <site> <prompt-file> <out-file> --timeout <min> [--title t | --delete] [--no-model]`——把 prompt 发给模型，回复写入 out 文件，stdout 打印含 `SAVED` 的行。适配器可忽略 `site`（`gemini` = 正文 / 审计通道，`gpt` = 结构化 Markdown 通道），也可按 site 路由到两个模型。完整契约（参数语义、输出格式、上限调整）见 [references/pipeline.md §11](skill/review-harness/references/pipeline.md)。
 
 ```js
 // my_chat_adapter.js — WEB_CHAT_JS=/abs/path/my_chat_adapter.js python pipe.py CS170-GRAPH outline
-// 把 send 转发到你自己的模型：豆包 API，或 Playwright 打开豆包网页选「专家」模式后取回答
 const fs = require('fs');
-const [, , cmd, site, promptFile, outFile] = process.argv;  // --timeout/--delete/--title/--no-model 可忽略
+const [, , cmd, site, promptFile, outFile] = process.argv;  // 其余参数可忽略
 const prompt = fs.readFileSync(promptFile, 'utf8');
 (async () => {
-  const reply = await callYourModel(prompt, site);   // 同步 / 异步调用随你
+  const reply = await callYourModel(prompt, site);  // 豆包 API；或 Playwright 打开豆包网页选「专家」模式取回答
   fs.writeFileSync(outFile, reply, 'utf8');
   console.log('SAVED ' + outFile);
 })();
 ```
 
-- **上限随模型改**：默认值按 Gemini 网页版 ~20K 字符的输入上限做节流——`pipe.py` 顶部的 `MAX_PROMPT = 17500` 与 `split_chunks(..., 15600)`，`verify.py` 的分片也是 15600。新模型上限更小就把这几个数调小；更大可以不动。
-- 格式契约（`##` 标题、`OLD:/NEW:`、`### A1.`、`NO ERRORS`）都写在 prompt 里，任何听话的模型都能遵守；只有 fenced Markdown 是 Gemini 的防丢格式，别的模型直接输出也没问题。
-- 如果手头只有一个模型，也可以拿它同时当强 Chat 和本地模型（`q.js` 指过去），或者让适配器直接包 CLI / API——流水线不要求一定是网页版。
+**换本地模型**：`node q.js <lane> <prompt-file> [workdir]` → stdout 输出答案。`ds` / `glm` 两条 lane 走 `QODER_MODEL_DS` / `QODER_MODEL_GLM`（默认 `DeepSeek-Flash` / `GLM-5.3-Flash`），其它 lane 名原样作为模型 id 传给 CLI；`QODERCLICN` 换 CLI 可执行文件，`QODER_TIMEOUT` 设超时。换别的 CLI 重写 `q.js` 即可。
 
-### 换本地模型：`q.js`
+**换调度 Agent**：skill 是标准 Agent Skill 目录（`SKILL.md` + references + assets + scripts），命令均为普通 shell / Python / Node。Qoder 放 `~/.qoder-cn/skills/review-harness/`；Claude Code 放 `~/.claude/skills/review-harness/`；其它 agent 在 `AGENTS.md` 里指向 `SKILL.md` 即可。`hx.js`（ChatGPT 会话分发 / 归档）是可选工具，官方材料冷启动不需要。
 
-`node q.js <lane> <prompt-file> [workdir]` → stdout 打印答案。默认 lane：`ds` → `QODER_MODEL_DS`（默认 `DeepSeek-Flash`），`glm` → `QODER_MODEL_GLM`（默认 `GLM-5.3-Flash`）；写别的名字会原样当模型 id 传给 CLI。相关环境变量：
+注：`MAX_PROMPT = 17500` 与 15600 的分块上限按 Gemini 网页版 ~20K 字符输入上限设定，换模型时按新上限调整。只有一个模型时，也可让它同时充当强 Chat 与本地模型。
 
-| 变量 | 默认 | 作用 |
-|---|---|---|
-| `QODERCLICN` | `~/.qoder-cn/bin/qoderclicn/qoderclicn.exe` | 换成任意 CLI 可执行文件，或直接重写 `q.js` 这个 10 行 wrapper |
-| `QODER_MODEL_DS` / `QODER_MODEL_GLM` | `DeepSeek-Flash` / `GLM-5.3-Flash` | `ds` / `glm` 两条 lane 各用哪个模型 |
-| `QODER_TIMEOUT` | `1800000`（毫秒） | 单次调用超时 |
-| `WIDGET_MODEL` / `WIDGET_TIMEOUT` | `ds` / `900`（秒） | widget 用哪个 lane；`glm` 时超时或失败自动回退 `ds` |
+## 实测
 
-### 换调度 Agent
+一个**只见过这份 skill** 的新 Qoder 会话，只拿 CS170 官方材料、全程只用一个 Gemini 网页版账号，从零完成 CS170 Graphs：
 
-Skill 是标准 Agent Skill 目录（`SKILL.md` + `references/` + `assets/` + `scripts/`），里面的命令都是普通 shell / Python / Node，不依赖 Qoder 专有能力。
-
-| Agent | 放哪里 | 备注 |
-|---|---|---|
-| Qoder | `~/.qoder-cn/skills/review-harness/` | `qoderclicn skills list` 可见 |
-| Claude Code | `~/.claude/skills/review-harness/` | 同一套 `SKILL.md` 格式 |
-| Codex / Cursor / Cline / Aider / Gemini CLI…… | 项目根 `AGENTS.md`（或对应 rules 文件）里注明「做复习资料 / Session 前先读 `skill/review-harness/SKILL.md`」 | 只要它能读文件、跑命令、看截图 |
-
-- 换 agent 通常只需要改 `q.js` 里那一条 CLI 调用（以及 `QODERCLICN`）。
-- `hx.js`（ChatGPT 会话分发/归档）是可选工具：只用官方材料冷启动、或用别的聊天工具时不需要它。
-
-## 里面有什么
-
-| 路径 | 内容 |
+| 产物 | 结果 |
 |---|---|
-| `MANUAL.md` | **说明书**：怎么规划、怎么复习、怎么搭 Harness、怎么用 skill、产品形态长什么样 |
-| `skill/review-harness/` | 可安装的 Agent Skill（`SKILL.md` + references + assets + scripts），Qoder / Claude Code / 任何读 `SKILL.md` 的 agent 都能用 |
-| `starter/` | 最小可跑脚手架：`pipe.py`（PDF/Web 流水线）、`verify.py`（独立二轮审核）、`run_all.py`（一键闭环）、`deploy_build.py`、`restyle.py`、`hub.css`/`hub.js`、`check_page.cjs`、`wtext.cjs`、`hx.js`、`q.js`、`chunk.py`、`extract_pdf.py`、`templates/`、`configs/` |
-| `docs/` | 设计宪法（`LIVING_DESIGN_PHILOSOPHY.md`）、设计决策归档、泛化测试记录（`TESTING.md`） |
-| `examples/cs170/` | 泛化测试样张：CS170 Graphs 的 Review Sheet（PDF）+ Interactive Review Page（HTML）+ 浏览器 QA 结果 |
+| Review Sheet（PDF，4 页） | 初审抓出 7 处真错（有向图源 / 汇、Road Trip best-response 数值、Bellman-Ford 条件等）并修复 → 独立二审 `NO ERRORS` |
+| 交互复习页（7 节，4 个控件，46 个逐块段落） | 初审 4 条措辞建议全部处理；浏览器验收全项 PASS：Times New Roman、365 个公式节点、逐块揭示 122/122、1280 / 390 无溢出、控件冒烟 0 报错、JS / console / 坏请求 0。（独立二轮 `verify web` 为省额度中途停止，如实标注） |
 
-## 实测（以及它改了什么）
+试跑暴露的问题都已修回 `skill/` 与 `starter/`：
 
-一个**只见过这个 skill** 的隔离 Qoder 会话，只拿 CS170 官方材料、全程只用 Gemini，从零做出了 CS170 Graphs 的 4 页 Review Sheet（audit 抓出并修掉 7 处真错 → verify `NO ERRORS`）和 7 节交互网页（4 个 widget、46 beats；webaudit 的 4 条措辞建议全部处理；真实浏览器 QA 含 widget 冒烟全项 PASS）。试跑里被 Google 限流打断过一次、最后为省额度停掉了网页的独立二轮 verify web，但每一处坑都修回了 `skill/` 与 `starter/`：
+- ChatGPT 突然无额度 → 全流程 Gemini-only（`ALLOW_GPT=0`，`gpt` 阶段走 Gemini + fenced Markdown）
+- Gemini 页面改版导致选模型正则失效（`Deeper analysisNeon`）→ 自动 `--no-model` 回退
+- 输入过长被拒 → outline / story 硬上限 17.5K；audit / webaudit / verify 自动按 ≤15.6K 分块
+- 触发 `google.com/sorry` 限流 → 立即停手并提示冷却后重跑，不盲目重试
+- 后台被杀留下残留锁 → 锁记 PID，死锁自动回收
+- GLM 写控件过慢 → widgets 默认 DeepSeek（`WIDGET_MODEL=glm` 可先试，超时回退）
+- 回复夹带 UI 标签（`Show code` / `Gemini said`）→ 落盘前清洗
+- 闭环缺口（verify FAIL 靠人手修、widget 不在审计内、QA 不操作控件）→ `run_all.py` 自动修复重审、`wtext.cjs` 无头渲染纳入审计、`check_page.cjs` 增加 `widgets_smoke`
 
-- ChatGPT 没额度 → 全流程 **Gemini-only**（`ALLOW_GPT=0`，大纲 / 审计 / 分镜 / verify 都由 Gemini 用 fenced Markdown 回答）
-- Gemini 输入上限 ~20K → outline/story 硬上限 17.5K 并直接报错，audit / verify 自动按 ≤15.6K 分块（连提示词 < 17.5K）
-- 页面改版让选模型正则失效（`Deeper analysisNeon`）→ 自动 `--no-model` 回退
-- 发送太密进 `google.com/sorry` → 立刻停手等冷却，不盲目重试、不换 GPT
-- 后台被杀留下 `.lock-gemini` → 锁记 PID，死锁自动回收
-- GLM 生 widget 太慢 → `widgets` 默认改走 DeepSeek-Flash（`WIDGET_MODEL=glm` 可先试 GLM，超时自动回退）
-- Gemini 回复夹带 `Show code` / `Gemini said` → 落盘前清洗
-- story 1,400 词目标不现实 → 目标放宽到 ~2,600 词并打印词数 warning；页面自动请求 favicon 404 → data-URI 消除
-- 闭环没闭上（verify FAIL 要人接手、widget 不在审计里、QA 不点控件）→ 新增 `run_all.py`（verify 失败自动修→重审→组装→浏览器 QA，默认最多 2 轮，退出码 0 才算过）、`webaudit`/`verify web` 纳入 widget 的渲染文本/控件/规格（`wtext.cjs`）、`check_page.cjs` 的 `widgets_smoke`（拉 range、点按钮不许报错）
+完整时间线、性能账本见 [docs/TESTING.md](docs/TESTING.md)，样张见 [examples/cs170/](examples/cs170/)。
 
-过程记录、时间线与样张说明见 `docs/TESTING.md` 与 `examples/cs170/`。
-
-## 三步上手
+## 快速开始
 
 ```bash
-# 1. 安装 skill（用户级）
-git clone <this-repo> ~/.qoder-cn/skills/review-harness   # 或复制 skill/review-harness 到该目录
-qoderclicn skills list                                    # 应能看到 review-harness
-#    其他 agent：放进 ~/.claude/skills/ 或在 AGENTS.md / rules 里指向 SKILL.md（见「泛化」）
+# 1. 安装 skill（Qoder；其他 agent 见「泛化」）
+git clone <this-repo> ~/.qoder-cn/skills/review-harness
+qoderclicn skills list                     # 应列出 review-harness
 
 # 2. 读说明书
-#    MANUAL.md：第一章规划，第二章复习，第三章搭 Harness，第四章用 skill，第五章产品形态
+#    MANUAL.md：规划 / 复习 / 搭 Harness / 用 skill / 产品形态
 
-# 3. 直接说人话触发
+# 3. 说人话触发
 #    「开一个 CS61C 的复习 session」
 #    「把这个 ChatGPT 对话归档：https://chatgpt.com/c/...」
 #    「把 CS170 的 Graphs 做成 review sheet + 网页版，走审核」
-#    或让 agent 直接跑闭环：python run_all.py <ID> all
 ```
 
-## 产品形态
+依赖（均可替换，详见 [starter/README.md](starter/README.md)）：Python（PyMuPDF、BeautifulSoup）、Node + Playwright / Chromium、tectonic、一个登录好 Gemini 的专用 Chrome（CDP 9222）、Qoder CLI。
 
-1. **私人知识资产**（不公开）：`raw/` 原始教学对话、`notes*.md` 蒸馏笔记（带 `USER #n` 引用与理解障碍）、Mastered / Covered / Deepening Backlog。
-2. **Review Sheet（PDF）**：双栏、可打印的小抄式复习表；`★` 标出 cheat-sheet 候选，`Pitfall / Why / Example`，TikZ 图；由强模型结构 + Gemini 写正文 + 弱模型画图 + 独立审计。
-3. **Interactive Review Page（HTML）**：一条叙事线的滚动学习页；Times New Roman + MathJax SVG；question-first 滚动揭示（再滚 ≥28vh / 手机 24vh 且答案顶部越过视口 62%，只揭示一次）；无库小 widget；390px 无横向溢出、0 JS 错误。
-4. **Review Hub（70hub）**：整门课的产品形态——Student Mode（onboarding → 诊断 → 个性化路径 → Work Order → 完成庆祝 → 自适应重规划）+ Developer Mode（DAG / registry / prompts / specs / evidence）+ opt-in 哈希链证据。
+## 仓库结构
+
+| 路径 | 内容 |
+|---|---|
+| `MANUAL.md` | 说明书：怎么规划、怎么复习、怎么搭 Harness、怎么用 skill、产品形态 |
+| `skill/review-harness/` | 可安装的 Agent Skill：`SKILL.md` + references + assets + scripts |
+| `starter/` | 最小可跑脚手架：`pipe.py`、`verify.py`、`run_all.py`、`deploy_build.py`、`check_page.cjs`、`wtext.cjs`、`q.js`、`hx.js`、模板与设计系统 |
+| `docs/` | 设计理念、设计决策归档、试跑记录（`TESTING.md`） |
+| `examples/cs170/` | 试跑样张：PDF、HTML、截图、浏览器验收结果 |
 
 ## 真实产物
 
 - CS61C：<https://www.ocf.berkeley.edu/~lucashan/cs61c/>
 - EECS 182：<https://www.ocf.berkeley.edu/~lucashan/cs182/>
 - CS61B：<https://www.ocf.berkeley.edu/~lucashan/cs61b/>
-- CS170 泛化测试样张：见 `examples/cs170/`（PDF 过了审核门禁；网页过了 webaudit 与真实浏览器 QA，未做独立 verify web）与 `docs/TESTING.md`
+- CS170 试跑样张：[`examples/cs170/`](examples/cs170/)（PDF 过完整门禁；网页过初审与浏览器验收，未做独立 `verify web`）
 
 ## 质量红线
 
-- 独立二轮审核必须 `NO ERRORS` 才能发布；问题就修，不嘴硬
-- 不编造来源；`USER #n` / 官方材料页码可追溯
-- 公开版脱敏；私人对话/进度/拓展留在私人层
-- 真实浏览器验证（字体、MathJax、question-first 揭示、移动端、0 报错）
-- 不回归既有产物；不为了抛光无限迭代
+- 独立二轮审稿必须 `NO ERRORS` 才发布；有问题就修
+- 不编造来源：`USER #n` 与官方材料出处可追溯；公开版脱敏
+- 网页必须经过真实浏览器验收（字体、MathJax、question-first 揭示、390px、0 报错）
+- 不回归既有产物；不做无休止的抛光
 
 ## License
 
