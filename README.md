@@ -26,7 +26,7 @@
 
 ## 实测（以及它改了什么）
 
-一个**只见过这个 skill** 的隔离 Qoder 会话，只拿 CS170 官方材料、全程只用 Gemini，从零做出了 CS170 Graphs 的 4 页 Review Sheet（audit 抓出并修掉 7 处真错 → verify `NO ERRORS`）和 7 节交互网页（4 个 widget、45 beats、真实浏览器 QA 全项 PASS）。半路被 Google 限流打断了网页的内容审计，但没有白跑——每个坑都修回了 `skill/` 与 `starter/`：
+一个**只见过这个 skill** 的隔离 Qoder 会话，只拿 CS170 官方材料、全程只用 Gemini，从零做出了 CS170 Graphs 的 4 页 Review Sheet（audit 抓出并修掉 7 处真错 → verify `NO ERRORS`）和 7 节交互网页（4 个 widget、46 beats；webaudit 的 4 条措辞建议全部处理；真实浏览器 QA 含 widget 冒烟全项 PASS）。试跑里被 Google 限流打断过一次、最后为省额度停掉了网页的独立二轮 verify web，但每一处坑都修回了 `skill/` 与 `starter/`：
 
 - ChatGPT 没额度 → 全流程 **Gemini-only**（`ALLOW_GPT=0`，大纲 / 审计 / 分镜 / verify 都由 Gemini 用 fenced Markdown 回答）
 - Gemini 输入上限 ~20K → outline/story 硬上限 17.5K 并直接报错，audit / verify 自动按 ≤13K 分块
@@ -36,6 +36,7 @@
 - GLM 生 widget 太慢 → 超时自动回退 DeepSeek-Flash（`WIDGET_MODEL=ds` 可直用）
 - Gemini 回复夹带 `Show code` / `Gemini said` → 落盘前清洗
 - story 超 1,400 词没提醒 → 打印词数 warning；页面自动请求 favicon 404 → data-URI 消除
+- 闭环没闭上（verify FAIL 要人接手、widget 不在审计里、QA 不点控件）→ 新增 `run_all.py`（verify 失败自动修→重审→组装→浏览器 QA，默认最多 2 轮，退出码 0 才算过）、`webaudit`/`verify web` 纳入 widget 的渲染文本/控件/规格（`wtext.cjs`）、`check_page.cjs` 的 `widgets_smoke`（拉 range、点按钮不许报错）
 
 过程记录、时间线与样张说明见 `docs/TESTING.md` 与 `examples/cs170/`。
 
@@ -67,7 +68,7 @@ qoderclicn skills list                                    # 应能看到 review-
 - CS61C：<https://www.ocf.berkeley.edu/~lucashan/cs61c/>
 - EECS 182：<https://www.ocf.berkeley.edu/~lucashan/cs182/>
 - CS61B：<https://www.ocf.berkeley.edu/~lucashan/cs61b/>
-- CS170 泛化测试样张：见 `examples/cs170/`（PDF 过了审核门禁；网页过了真实浏览器 QA，内容审计被限流打断）与 `docs/TESTING.md`
+- CS170 泛化测试样张：见 `examples/cs170/`（PDF 过了审核门禁；网页过了 webaudit 与真实浏览器 QA，未做独立 verify web）与 `docs/TESTING.md`
 
 ## 质量红线
 

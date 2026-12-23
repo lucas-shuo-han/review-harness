@@ -4,7 +4,7 @@
 
 ```
 <workdir>/
-  pipe.py  verify.py  deploy_build.py  restyle.py  hx.js  chunk.py  q.js  extract_pdf.py  check_page.cjs
+  pipe.py  verify.py  run_all.py  deploy_build.py  restyle.py  hx.js  chunk.py  q.js  extract_pdf.py  check_page.cjs  wtext.cjs
   hub.css  hub.js  vcode.py
   templates/（preamble.tex sheet_base.tex ds_figs.txt web_header.md build.py widget_prompt.txt LIVING_DESIGN_PHILOSOPHY.md）
   configs/<ID>.json      sessions.json      routing.json
@@ -114,8 +114,8 @@ PDF 检查：`work/<ID>/tex/pg*.png` 逐页看图（无空页/溢出/缺字）�
 | `webtext` | Gemini | `web/gem/S<k>.md` → `S<k>.out.md`（```html 代码块） | 复用 `templates/web_header.md` 的文章头规则（`pipe.py` 替换课程/主题）；代码与位串放 `<code>`（转义），TeX 内 `\lt`/`\gt`；表格 ≤4 列短列；widget 引导句只提规格里有的控件 |
 | `widgets` | Qoder GLM（慢/超时自动回退 DeepSeek） | `web/widgets/<k>.spec.md` + `p<k>.txt` → `W<k>.html` | 模板 `templates/widget_prompt.txt`；并发 3；文本极简；720px 与 343px 无标签重叠；核对数值验收用例；`WIDGET_MODEL=ds` 可跳过 GLM，GLM 单次超 `WIDGET_TIMEOUT`（默认 900s）失败自动用 `q.js ds` 重试 |
 | `build` | 脚本 | `templates/build.py` 改标题/副标题/section 数 → `web/build.py` → `web/page.html` | 把 `gem/S*.out.md` 与 `widgets/W*.html` 组装成完整页面（Times New Roman、MathJax SVG、details.check 揭示规则） |
-| `webaudit` | Gemini（```markdown 源） | 全部 HTML 文本 → 自动按 ≤13K 字符分块 → `web/audit_p<k>.md` → `web/audit<k>.md` → 合并 `web/audit.md` | 审计每公式/推导/符号/数值/自测答案，格式同 PDF |
-| `webfix` | Gemini | OLD/NEW 对修 `web/gem/S*.out.md` 后重建 | 同 PDF `_fix` |
+| `webaudit` | Gemini（```markdown 源） | 全部 HTML 文本 + **widget 的渲染文本/控件/规格** → 自动按 ≤13K 字符分块 → `web/audit_p<k>.md` → `web/audit<k>.md` → 合并 `web/audit.md` | 审计每公式/推导/符号/数值/自测答案，以及每个 widget 的标签、显示数字、初始状态、控件与 spec 数值验收用例是否一致（widget JS 源码不交给审计；用 `wtext.cjs` 无头渲染取初始可见文本与控件清单）；格式同 PDF |
+| `webfix` | Gemini | OLD/NEW 对修 `web/gem/S*.out.md`（和 `web/widgets/W*.html`）后重建 | 同 PDF `_fix` |
 
 ## 6. 二轮独立审核（NO ERRORS 门禁）
 
@@ -129,6 +129,20 @@ python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
 - 审核规则：只报「确实错误或会误导考试」的陈述/公式/数字/代码/图内容；重新推导数值例子；不报缺少 caveat、风格、常规课程简化；每条 `### A1. item/section — title` + Source（逐字单行）/Why/Corrected；**无错误时必须精确回答 `NO ERRORS`**。
 - 分片：Gemini ≤12,000 字符/片（上限 ~20K，留安全边际）；GPT ≤40,000。结果写 `work/verify/<key>[.<i>][TAG].audit.md` 与合并版 `<key>[TAG].audit.md`；最后打印 `GATE PASS/FAIL`。
 - 不是 `NO ERRORS` 的问题：A 类（确定错误）必须修并重跑该片；修的时候优先 `pipe.py fix` 或直接最小编辑，再 `python verify.py ...` 用 `TAG` 区分重审产物；改完要先删掉该片旧的 `work/verify/<key>.<i>[...].audit.md`（`pipe.chat()` 见到已有输出会直接跳过），再重跑。
+
+## 6b. 一键闭环（run_all.py）
+
+```bash
+python run_all.py <ID> pdf          # PDF 半场：outline..fix → verify
+python run_all.py <ID> web          # Web 半场：story..webfix → verify → deploy_build → check_page
+python run_all.py <ID> all          # 全流程（默认）
+# 选项：--max-rounds N（verify 失败后自动修复重审的轮数，默认 2）；--no-deploy（跳过 deploy/QA）
+```
+
+- 按顺序执行各阶段；每步已有产物自动跳过（`pipe.chat` 缓存），中途被杀后重跑同一命令即可续跑。
+- `verify` 返回 FAIL 时，`run_all.py` 收集失败分片的 `### A/B` 条目 → 交给 Gemini 出 OLD/NEW 修复（`gem/vfix<r>_*.md`）→ 改源（PDF：tex；Web：`S*.out.md` + `W*.html`）/重编译或重建 → 删掉失败分片旧产物 → 重审；最多 `--max-rounds` 轮，仍失败则以非 0 退出并列出失败分片（若失败分片里没有结构化条目，如拒答，则停止并提示删掉该分片产物再跑）。
+- web 通过后自动 `deploy_build.py` → `check_page.cjs`（截图 `shots/<slug>/`，结果 `work/<ID>/qa.json`）；QA 失败同样非 0 退出。
+- 退出码 0 只在 `GATE PASS`（且 QA PASS）时出现。
 
 ## 7. 组装（deploy_build.py）
 
@@ -145,7 +159,7 @@ python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
 node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots shots/ --json qa.json
 ```
 
-- 检查：实际渲染字体（Times New Roman）、MathJax（`mjx-container` > 0 且无残留 `$...$`）、`.beat` ≥ 3、桌面 1280 与手机 390 无横向溢出、question-first 初始 0 个 `.ans.shown`/`.in-el.on`、滚到底全部揭示、`js_errors`/`pageerror`/`badResponses` 为 0、无占位符、PDF 存在且大小合理。
+- 检查：实际渲染字体（Times New Roman）、MathJax（`mjx-container` > 0 且无残留 `$...$`）、`.beat` ≥ 3、桌面 1280 与手机 390 无横向溢出、question-first 初始 0 个 `.ans.shown`/`.in-el.on`、滚到底全部揭示、**widget 冒烟**（逐个 `.widget` 把 range 控件拉到 min/mid/max、点按钮，不能抛错且应重渲染，`widgets_smoke`）、`js_errors`/`pageerror`/`badResponses` 为 0、无占位符、PDF 存在且大小合理。
 - 依赖 Playwright（默认 `%LOCALAPPDATA%/GeminiBridge/mcp/node_modules/playwright`）与 Chromium（`CHROME_EXE` 环境变量或默认 `D:/devcache/ms-playwright/chromium-1248/chrome-win64/chrome.exe`）；按本机修改即可。
 - 人工看 `shots/` 截图：60px 目检纸色/accent/密度/无重叠。
 
@@ -165,6 +179,7 @@ curl -s -o /dev/null -w "%{http_code} live\n" https://www.ocf.berkeley.edu/~<use
 - **Google 限流（`google.com/sorry`）**：发送过于密集时 `web_chat.js` 返回 `NOT_READY https://www.google.com/sorry/index?...`，重试只会更糟。`pipe.chat()` 看到 `/sorry/` 会立刻抛 `Gemini is rate-limited by Google ...` 并建议等 30–60+ 分钟后重跑同一条命令（已完成产物会自动跳过）；不要换 GPT。
 - **残留锁 `.lock-gemini`**：后台/子进程被强杀会留下锁目录，旧版会让下次运行干等 90 分钟。现在锁目录里写有 PID，下次运行发现 PID 已死会自动回收（并打印 `stale lock ... reclaiming`）；仍可在确认无进程运行时手动删除 `.lock-*`。
 - **Gemini UI 标签污染**：复制出来的回复偶发夹带 `Show code` / `Gemini said` 两行，`pipe.chat()` 会先清掉再落盘（`verify` 的 chunk 里曾出现过 `Gemini said` 紧贴 `NO ERRORS`）。
+- **widget 的审计边界**：`webaudit` / `verify.py web` 审的是 widget 的渲染可见文本（`wtext.cjs` 无头加载各 `W*.html` 取初始状态）+ 控件清单 + spec 数值验收用例，**不把 JS 源码交给 Gemini**；行为正确性靠 `check_page.cjs` 的 `widgets_smoke` + 生成 prompt 的自检 + 截图目检。若审计指出 widget 显示文本错误，`gem/fix` 的 OLD/NEW 可能对不上 JS 渲染出的文本（MISS），需要手工改 `W*.html` 后重审该分片。
 - **GLM 生成 widget 极慢**：实测 GLM-5.3-Flash 可能 10+ 分钟才回一条或 20 分钟无输出；`widgets` 阶段默认用 GLM，单次超 `WIDGET_TIMEOUT`（默认 900s）或失败会自动回退 DeepSeek-Flash（质量可用、能过 build），赶时间直接 `WIDGET_MODEL=ds`。
 - **长跑被超时杀**：别把整条流水线塞进一条后台命令跑超过 1 小时；按阶段分次跑（PDF 一段、verify 一段、Web 一段）；中途被杀就重跑同一条命令，已有产物 `pipe.chat()` 会跳过（注意删残留锁，见上）。
 - **story 过长**：`story.md` 目标是 ≤ ~1,400 词；超了 `pipe.py` 会打印 warning（它会被塞进每条 webtext prompt，过长可能触顶 17.5K 上限）。超限时手删 §4 Guardrails 里的重复句即可。

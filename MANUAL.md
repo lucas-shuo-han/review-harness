@@ -326,6 +326,8 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 
 之后的 outline → sections → audit → fix → verify → QA 与传统流程完全一样（全流程只用 Gemini：outline/audit/story/verify 也由 Gemini 回答；audit 自动按 ≤13K 字符分块）。仓库的 `examples/cs170/` 就是这条路跑出来的样张。
 
+想少敲命令就直接跑闭环：`python run_all.py CS170-GRAPH all`（或 `pdf` / `web` 分段）——按序执行全部阶段，verify 一旦 FAIL 就自动把失败分片的意见交给 Gemini 出 OLD/NEW 修复、重编译或重建、删旧分片、重审（最多 `--max-rounds 2` 轮），全过之后自动 `deploy_build.py` → `check_page.cjs`；**退出码 0 才表示闭环走完**。中途被杀掉就重跑同一条命令，已完成产物会自动跳过。
+
 ### 3. 模型与工具怎么分工（也是省钱/防限流指南）
 
 | 任务 | 交给谁 |
@@ -366,6 +368,7 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 - **GLM 生 widget 极慢**（10+ 分钟/条）→ `WIDGET_MODEL=ds` 直接走 DeepSeek-Flash，或靠超时自动回退；
 - **Gemini 回复夹带 `Show code` / `Gemini said`** → `pipe.chat()` 已自动清掉；
 - **story.md 超过 ~1,400 词** → `pipe.py` 会打印 warning，它会被整段塞进每条 webtext prompt，太长就精简 Guardrails；
+- **widget 的审计边界** → `webaudit`/`verify web` 审 widget 的渲染可见文本 + 控件 + spec 数值验收用例（不把 JS 源码发给 Gemini）；行为正确性靠 `check_page.cjs` 的 `widgets_smoke`；若审计指出 widget 显示文本有错而 OLD/NEW 对不上（MISS），就手改 `W*.html` 后删掉那一片 verify 产物重审；
 - **不要用 GPT**：不要设 `ALLOW_GPT=1` / `NO_GPT=0`；ChatGPT 不可用不影响流程；
 - **Gemini 输入 > ~20K 字符会拒绝** → 按 section 拆、发精炼笔记；
 - **tectonic** 用 `TECTONIC` / `TECTONIC_CACHE_DIR` 指定（默认找 `D:/miniconda/Library/bin/tectonic.exe`，找不到就用 PATH 里的 `tectonic`）；
@@ -385,6 +388,7 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 - **GLM 生 widget 太慢** → 自动回退 DeepSeek-Flash。
 - **Gemini 回复里混进 `Show code` / `Gemini said`** → 落盘前清洗。
 - **agent 亲自改了一句 LaTeX**（G5.2 上界收紧）→ 记在测试记录里：能走 `pipe.py fix` 就交给 Gemini，手工最小编辑只作兜底。
+- **闭环没闭上**（verify FAIL 要人接手、widget 不在审计里、QA 不点控件）→ 补了 `run_all.py`（verify 失败自动修→重审→组装→QA，最多 2 轮）、`webaudit`/`verify web` 纳入 widget 渲染文本/控件/规格（`wtext.cjs`）、`check_page.cjs` 增加 `widgets_smoke`（拉 range、点按钮不许报错且应重渲染）。
 
 完整记录（每轮做了什么、卡在哪、改了什么）见 `docs/TESTING.md`。
 

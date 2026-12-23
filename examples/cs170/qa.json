@@ -6,11 +6,11 @@
   },
   "mathjax": {
    "ok": true,
-   "msg": "mjx=361 display=5 raw$=0"
+   "msg": "mjx=365 display=5 raw$=0"
   },
   "structure": {
    "ok": true,
-   "msg": "beats=45 h2s=7 text=22608 chars"
+   "msg": "beats=46 h2s=7 text=22938 chars"
   },
   "overflow_desktop": {
    "ok": true,
@@ -26,7 +26,11 @@
   },
   "reveal_progress": {
    "ok": true,
-   "msg": "121/121 revealed"
+   "msg": "122/122 revealed"
+  },
+  "widgets_smoke": {
+   "ok": true,
+   "msg": "4 widgets, 8 inputs, 10 buttons exercised, 3 re-rendered, no errors"
   },
   "overflow_mobile": {
    "ok": true,
@@ -57,7 +61,7 @@
    "bodySize": "19px",
    "h1Font": "\"Times New Roman\", Times, serif",
    "h1Size": "46px",
-   "beats": 45,
+   "beats": 46,
    "h2s": [
     "Foundations: Exam Rules, Representations & Traversal",
     "Directed DFS, DAGs, SCCs & 2-SAT",
@@ -73,14 +77,14 @@
    "ansInnerOn": 0,
    "promptTotal": 7,
    "promptVisible": 0,
-   "inelTotal": 121,
+   "inelTotal": 122,
    "inelOn": 5,
-   "mjx": 361,
+   "mjx": 365,
    "mjxDisplay": 5,
    "widgets": 8,
    "tables": 8,
-   "textLen": 22608,
-   "scrollH": 25275,
+   "textLen": 22938,
+   "scrollH": 25809,
    "overflowDesktop": 0,
    "links": [
     "cs170-graphs.pdf",
@@ -100,15 +104,22 @@
    "ansTotal": 7,
    "ansShown": 7,
    "ansInnerOn": 7,
-   "inelTotal": 121,
-   "inelOn": 121,
-   "scrollY": 24375
+   "inelTotal": 122,
+   "inelOn": 122,
+   "scrollY": 24909
+  },
+  "widgetSmoke": {
+   "widgets": 4,
+   "inputs": 8,
+   "buttons": 10,
+   "changed": 3,
+   "errors": []
   },
   "mobile": {
    "overflow": 0,
    "bodyFont": "\"Times New Roman\", Times, serif",
    "bodySize": "18px",
-   "mjx": 361,
+   "mjx": 365,
    "wide": [
     "svg.[object SVGAnimatedString]",
     "g.[object SVGAnimatedString]",

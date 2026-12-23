@@ -140,6 +140,9 @@ pre:not(.wbox *) code{font-size:1em;overflow-wrap:normal}
 </tr>
 </tbody>
 </table></div>
+<p class="in-el">The adjacency-list bounds in the table are for undirected graphs; in a directed graph, checking whether $(u,v) \in E$ and iterating over $u$'s out-neighbors both take $O(\text{out-deg}(u))$, because only outgoing edges are stored.</p>
+</div></section>
+<section class="beat"><div class="stage">
 <p class="in-el">Real graphs are sparse. At Facebook scale ($n = 2.91\text{B}$, averaging $338$ friends), $m \approx 500\text{B}$; an adjacency matrix requires roughly $1\text{M TB}$, whereas an adjacency list stays linear in $n + m$.</p>
 </div></section>
 <section class="beat"><div class="stage">
@@ -460,8 +463,8 @@ pre:not(.wbox *) code{font-size:1em;overflow-wrap:normal}
 <aside class="pitfall in-el"><strong>Pitfall</strong> Watch three common reversals: topological sort orders vertices by <em>decreasing</em> $\text{post}$ (not increasing); Kosaraju runs DFS on $G^R$ first and then <code>explore</code> on $G$; and in 2-SAT, one-way reachability $x \to \neg x$ alone is not unsatisfiable—contradiction requires mutual reachability in the same SCC.</aside>
 </div></section>
 <section class="beat"><div class="stage">
-<div class="prompt in-el" id="q2">In 2-SAT, if $x \to \neg x$ exists in $G_I$ but $\neg x \to x$ does not, is the formula unsatisfiable?</div>
-<div class="ans" data-q="q2"><p class="in-el">No; it only forces $x = \text{False}$. Unsatisfiability requires both $x \to \neg x$ and $\neg x \to x$ (same SCC).</p></div>
+<div class="prompt in-el" id="q2">In 2-SAT, if a path $x \rightsquigarrow \neg x$ exists in $G_I$ but no path $\neg x \rightsquigarrow x$ exists, is the formula unsatisfiable?</div>
+<div class="ans" data-q="q2"><p class="in-el">Not necessarily; that alone only forces $x = \text{False}$. Unsatisfiability requires some variable $y$ with paths $y \rightsquigarrow \neg y$ and $\neg y \rightsquigarrow y$ (same SCC).</p></div>
 </div></section>
 <section class="beat pstart" id="S3"><div class="stage">
 <h2 class="in-el">Structural Traversal: Tree Hooks, Articulation &amp; Separators</h2>
@@ -1608,7 +1611,7 @@ pre:not(.wbox *) code{font-size:1em;overflow-wrap:normal}
 </thead>
 <tbody>
 <tr><td><strong>Dijkstra</strong></td><td>$w \ge 0$</td><td>$O((|V|+|E|)\log |V|)$</td><td>Path $d(u)+w(u,v)$</td></tr>
-<tr><td><strong>Bellman-Ford</strong></td><td>Any real</td><td>$O(|V||E|)$</td><td>$|V|-1$ passes</td></tr>
+<tr><td><strong>Bellman-Ford</strong></td><td>Any real (no neg. cycles)</td><td>$O(|V||E|)$</td><td>$|V|-1$ passes (+1 to detect)</td></tr>
 <tr><td><strong>Prim</strong></td><td>Any real</td><td>$O((|V|+|E|)\log |V|)$</td><td>Edge $w(u,v)$</td></tr>
 </tbody>
 </table></div>

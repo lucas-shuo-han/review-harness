@@ -133,6 +133,42 @@ function serveDir(root) {
     else ok('reveal_progress', `${after.inelOn}/${after.inelTotal} revealed`);
     if (shotsDir) { await page.screenshot({ path: path.join(shotsDir, 'desktop_bottom.png') }); }
 
+    // Widget smoke: exercise every widget's controls (ranges to min/mid/max, buttons clicked); must not throw and should re-render
+    const ws = await page.evaluate(async () => {
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const ws = [...document.querySelectorAll('.widget')].filter(w => !(w.parentElement && w.parentElement.closest('.widget')));
+      let inputs = 0, buttons = 0, changed = 0; const errors = [];
+      for (const w of ws) {
+        const snap = () => (w.innerText || '').replace(/\s+/g, ' ').trim();
+        const before = snap();
+        try {
+          for (const el of w.querySelectorAll('input[type=range]')) {
+            inputs++;
+            const lo = el.min === '' ? 0 : +el.min, hi = el.max === '' ? 100 : +el.max;
+            for (const v of [lo, Math.round((lo + hi) / 2), hi]) {
+              el.value = String(v);
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+              await sleep(15);
+            }
+          }
+          for (const el of w.querySelectorAll('input:not([type=range]), select')) {
+            inputs++;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          for (const el of w.querySelectorAll('button, [role=button]')) { buttons++; el.click(); await sleep(25); }
+          await sleep(80);
+          if (snap() !== before) changed++;
+        } catch (e) { errors.push(String(e)); }
+      }
+      return { widgets: ws.length, inputs, buttons, changed, errors };
+    });
+    result.metrics.widgetSmoke = ws;
+    if (ws.widgets === 0) ok('widgets_smoke', 'no .widget elements (N/A)');
+    else if (ws.errors.length === 0) ok('widgets_smoke', `${ws.widgets} widgets, ${ws.inputs} inputs, ${ws.buttons} buttons exercised, ${ws.changed} re-rendered, no errors`);
+    else fail('widgets_smoke', `${ws.widgets} widgets, errors: ${ws.errors.slice(0, 3).join(' | ').slice(0, 250)}`);
+
     // Mobile 390px overflow + font
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -178,6 +214,6 @@ function serveDir(root) {
     server.close();
   }
   if (jsonOut) { fs.mkdirSync(path.dirname(jsonOut), { recursive: true }); fs.writeFileSync(jsonOut, JSON.stringify(result, null, 2)); }
-  console.log(JSON.stringify({ pass: result.pass, checks: result.checks, metrics: { desktop: result.metrics.desktop, afterScroll: result.metrics.afterScroll, mobile: result.metrics.mobile }, consoleErrors: result.consoleErrors.slice(0, 5), pageErrors: result.pageErrors.slice(0, 5), badResponses: result.badResponses.slice(0, 5) }, null, 2));
+  console.log(JSON.stringify({ pass: result.pass, checks: result.checks, metrics: { desktop: result.metrics.desktop, afterScroll: result.metrics.afterScroll, widgetSmoke: result.metrics.widgetSmoke, mobile: result.metrics.mobile }, consoleErrors: result.consoleErrors.slice(0, 5), pageErrors: result.pageErrors.slice(0, 5), badResponses: result.badResponses.slice(0, 5) }, null, 2));
   process.exit(result.pass ? 0 : 1);
 })();

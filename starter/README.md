@@ -5,10 +5,12 @@ A generic, config-driven version of the review-harness pipeline (extracted from 
 - `hx.js` — dispatch / archive ChatGPT teaching sessions (needs a dedicated Chrome on CDP 9222 signed in)
 - `chunk.py` + `q.js` — split raw chats and extract notes with Qoder CLI (DeepSeek-Flash)
 - `pipe.py` — PDF stages (`outline sections figs assemble audit fix`) and Web stages (`story webtext widgets build webaudit webfix`)
-- `verify.py` — independent second-pass audit (`NO ERRORS` gate)
+- `verify.py` — independent second-pass audit (`NO ERRORS` gate); web mode also audits every widget's rendered text, controls and spec
+- `run_all.py` — one-command closed loop: stages → verify → auto-fix verify findings & re-verify (`--max-rounds`, default 2) → `deploy_build.py` → `check_page.cjs`; exit 0 only when every gate passed
 - `deploy_build.py` — assemble `deploy/<course>/` with restyled pages + PDFs + index
 - `restyle.py`, `hub.css`, `hub.js`, `vcode.py` — question-first scroll-reveal design runtime
-- `check_page.cjs` — real-browser QA (fonts, MathJax, reveal, mobile overflow, JS errors, PDF sanity)
+- `check_page.cjs` — real-browser QA (fonts, MathJax, reveal, mobile overflow, JS errors, PDF sanity, widget smoke: ranges/buttons exercised without errors)
+- `wtext.cjs` — headless render of each widget's visible text + control inventory (used by the audits)
 - `extract_pdf.py` — cold-start helper: extract text from official course PDFs
 - `templates/` — LaTeX preamble/sheet base, TikZ diagram prompt, web section header, page builder, widget prompt, design philosophy
 - `configs/*.json` — one config per session (copy `example.json`; `pipe.py` loads every `configs/*.json` that has an `id`)
@@ -27,6 +29,9 @@ python verify.py pdf <key> work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --t
 python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
 python deploy_build.py
 node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots shots/ --json qa.json
+
+# or let the closed loop do the gates for you (verify-fail -> auto-fix -> re-verify -> deploy -> QA):
+python run_all.py <ID> all        # or: pdf | web   [--max-rounds 2] [--no-deploy]
 ```
 
 Notes:
@@ -40,7 +45,8 @@ Notes:
 - **Stale locks**: `.lock-<site>` holds the owner PID; a lock left by a killed/timed-out run is reclaimed automatically on the next run.
 - Gemini replies lose UI labels (`Show code`, `Gemini said`) before saving.
 - **Widgets**: GLM by default; if GLM fails or exceeds `WIDGET_TIMEOUT` seconds (default 900) the widget is regenerated with DeepSeek-Flash; set `WIDGET_MODEL=ds` to use DeepSeek directly. `QODER_TIMEOUT` (ms) caps a single `q.js` call.
-- `verify.py` chunks Gemini input at <=12K chars (the web model refuses ~20K+) and prints `GATE PASS/FAIL`; delete a chunk's old `work/verify/<key>.<i>*.audit.md` before re-auditing it.
+- `verify.py` chunks Gemini input at <=12K chars (the web model refuses ~20K+) and prints `GATE PASS/FAIL`; delete a chunk's old `work/verify/<key>.<i>*.audit.md` before re-auditing it (`run_all.py` does this automatically after applying fixes).
+- `webaudit` / `verify.py web` audit the article HTML **and** each widget's initial rendered text, control inventory and spec/numeric acceptance cases (rendered by `wtext.cjs`); widget JS source is not sent to the auditor — behaviour is covered by `check_page.cjs`'s `widgets_smoke` (ranges to min/mid/max, click buttons, must not throw and should re-render).
 - Run long pipelines stage by stage (PDF, verify, Web) rather than one giant background command; a killed run resumes cleanly because finished outputs are skipped.
 - `story.md` over ~1,600 words triggers a warning (it is embedded in every webtext prompt; keep it under ~1,400).
 

@@ -82,8 +82,8 @@ def unfence(t):
 
 
 def split_chunks(t, n=13000):
-    """Split long text on section/figure boundaries into chunks of at most n chars."""
-    units = [p for p in re.split(r'(?=\\section\*?\{|\\subsection\*?\{|\n--- D\d|<section|\n## )', t) if p.strip()]
+    """Split long text on section/figure/widget boundaries into chunks of at most n chars."""
+    units = [p for p in re.split(r'(?=\\section\*?\{|\\subsection\*?\{|\n--- D\d|\n--- W\d|<section|\n## )', t) if p.strip()]
     chunks, cur = [], ''
     for u in units:
         while len(u) > n:
@@ -95,6 +95,29 @@ def split_chunks(t, n=13000):
         cur += u
     if cur.strip(): chunks.append(cur)
     return chunks
+
+
+def widget_text(wdir):
+    """Compact audit view of the interactive widgets: rendered visible text + control inventory (via wtext.cjs, headless) + spec incl. numeric acceptance cases."""
+    wdir = Path(wdir)
+    if not wdir.is_dir(): return ''
+    ws = sorted((q for q in wdir.glob('W*.html') if re.fullmatch(r'W\d+\.html', q.name)), key=lambda p: int(re.sub(r'\D', '', p.stem) or 0))
+    if not ws: return ''
+    rendered = {}
+    try:
+        r = subprocess.run(['node', str(R / 'wtext.cjs'), str(wdir)], cwd=str(R), capture_output=True, text=True, encoding='utf8', errors='replace', timeout=240)
+        if r.returncode == 0 and r.stdout.strip().startswith('{'): rendered = json.loads(r.stdout)
+        else: print('wtext.cjs failed:', (r.stderr or r.stdout)[-300:])
+    except Exception as _e:
+        print('wtext.cjs failed:', _e)
+    out = []
+    for p in ws:
+        k = p.stem; spec = wdir / (k + '.spec.md'); rr = rendered.get(k, {})
+        body = re.sub(r'<(style|script)\b[^>]*>.*?</\1>', ' ', rd(p), flags=re.S | re.I)
+        body = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', body)).strip()[:600]
+        out.append(f'\n--- {k} WIDGET (what a student sees at load; interactive widget, JS not shown)\nvisible text: {rr.get("text") or body}\ncontrols: {rr.get("controls", "")}\n'
+                   + (f'--- {k} SPEC (required behaviour and numeric acceptance cases)\n{rd(spec).strip()}\n' if spec.exists() else ''))
+    return ''.join(out)
 
 
 def chat(site, prompt, out, title=None):
@@ -247,6 +270,10 @@ Write the section now.''')
     def figs(s):
         wr(s.W / 'diagrams.md', s.diag()); (s.W / 'tex/figs').mkdir(parents=True, exist_ok=True)
         wr(s.W / 'tex/preamble.tex', rd(R / 'templates' / 'preamble.tex'))
+        want = sorted(set(re.findall(r'\bD(\d+)\b', s.diag())), key=int)
+        have = {p.stem[1:] for p in (s.W / 'tex/figs').glob('D*.tex')}
+        if want and all(d in have for d in want):
+            print('figures already present:', sorted('D' + d for d in want)); return
         t = rd(R / 'templates' / 'ds_figs.txt').replace('(six diagram specs D1..D6)', '(the diagram specs D1, D2, ...)')
         wr(s.W / 'ds_figs.txt', t + '\nCheck every number and formula shown in a figure. No label may overlap a line or another label: render figtest.pdf to PNG (python, fitz) and look at the geometry. Every bracket/arrow must point at exactly what its label says.\n')
         print(qoder('ds', s.W / 'ds_figs.txt', s.W, s.W / 'ds_figs.log')[-600:])
@@ -382,11 +409,13 @@ Output the STORYBOARD only (Markdown, English, no prose, no cards/SVG/JSX):
     def webaudit(s):
         c = s.c; S = s._story()[1]
         t = '\n'.join(block(rd(s.web / f'gem/S{x[5]}.out.md'), 'html') for x in S)
+        wt = widget_text(s.web / 'widgets')
+        if wt: t += '\n\n=== WIDGETS (each: rendered visible text at load, control inventory, then its SPEC with numeric acceptance cases; JS source not shown) ===' + wt
         chunks = split_chunks(t, 13000)
         res = []
         for k, ch in enumerate(chunks):
             pf = s.web / f'audit_p{k+1}.md'; of = s.web / f'audit{k+1}.md'
-            wr(pf, f"""This is part {k+1} of {len(chunks)} of the HTML text of a {c['cdesc']} final-review web page on {c['topic']}. Audit every formula, derivation, sign, numeric example, claim and check-yourself answer. "### A1. S3 — title" under "## A. Definitely wrong"; "### B1. ..." under "## B. Imprecise, worth fixing" (only what could mislead on an exam). For each: Source: exact substring, verbatim, ONE line, in backticks; Why; Corrected. Other parts are not shown, so do not report missing cross-references. If nothing is wrong in this part, say NO ERRORS. Plain Markdown only, no cards/SVG/JSX. End with counts.
+            wr(pf, f"""This is part {k+1} of {len(chunks)} of the HTML text of a {c['cdesc']} final-review web page on {c['topic']} (article sections, and at the end the interactive widgets with their specs). Audit every formula, derivation, sign, numeric example, claim and check-yourself answer; for a widget audit the labels, displayed numbers, initial state and controls against its spec and numeric acceptance cases. "### A1. S3 — title" or "### A1. W1 — title" under "## A. Definitely wrong"; "### B1. ..." under "## B. Imprecise, worth fixing" (only what could mislead on an exam). For each: Source: exact substring, verbatim, ONE line, in backticks; Why; Corrected. Other parts are not shown, so do not report missing cross-references. If nothing is wrong in this part, say NO ERRORS. Plain Markdown only, no cards/SVG/JSX. End with counts.
 
 === PART {k+1}/{len(chunks)} ===
 {ch}""")
@@ -395,7 +424,8 @@ Output the STORYBOARD only (Markdown, English, no prose, no cards/SVG/JSX):
         print(*res, sep='\n--- part ---\n')
 
     def webfix(s):
-        s._fix(s.web / 'audit.md', str(s.web / 'gem/fix'), [s.web / f'gem/S{x[5]}.out.md' for x in s._story()[1]], 'HTML with TeX math', f"a {s.c['course']} web review page"); s.build()
+        wfiles = sorted((q for q in (s.web / 'widgets').glob('W*.html') if re.fullmatch(r'W\d+\.html', q.name)), key=lambda p: int(re.sub(r'\D', '', p.stem) or 0))
+        s._fix(s.web / 'audit.md', str(s.web / 'gem/fix'), [s.web / f'gem/S{x[5]}.out.md' for x in s._story()[1]] + wfiles, 'HTML with TeX math', f"a {s.c['course']} web review page"); s.build()
 
 
 if __name__ == '__main__':

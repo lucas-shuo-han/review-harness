@@ -36,7 +36,22 @@
 | 17:50–17:54 | 续跑：build → `page.html` 89 KB（7 节、4 widget 填满）→ webaudit 第 1 块被 Google 拦进 `google.com/sorry`（3 次 `NOT_READY` 后失败） | ❌ 限流 |
 | 19:0x | 本地确定性收尾（不耗 Gemini）：用新版 starter 的 `deploy_build.py`（restyle 成 45 beats）+ `check_page.cjs` 真实浏览器验收 | ✅ 全项 PASS |
 
-（试跑后未再继续 webaudit / webfix / verify web —— 测试目的是提炼 skill 经验，不是把 CS170 资料做完；这也是为什么 `examples/cs170/` 的网页半场没有过内容审计门禁。）
+### 收尾：闭环补全后的续跑（19:24–19:34）
+
+按「产品闭环」补完 `run_all.py` / widget 审计 / `widgets_smoke` 后，对同一工作区续跑 `python run_all.py CS170-GRAPH web`：
+
+- **webaudit（已纳入 widget 渲染文本 + 控件 + spec，4 片）**：4 片全部返回；0 条 A 类确定错误，4 条 B 类措辞建议：
+  1. S1 邻接表 `$O(\deg u)$` 未区分有向图（应为 `$O(\text{out-deg}(u))$`）；
+  2. S2 2-SAT 自测题把 `→` 当单边且答「No」，应为「Not necessarily」；
+  3. S7 Bellman-Ford 条件栏缺 `(no neg. cycles)`；
+  4. W4 spec 对 tied weight 的措辞把并列最小边说成「导致」Kruskal/Prim 各选一条。
+- **webfix**：Gemini 出 4 对 OLD/NEW，自动命中 2 对（#2、#3）；2 对 MISS（#1 源串 `<td>$O(\deg u)$</td>` 在表中出现两次，`_fix` 只接受唯一命中；#4 的句子只在 spec/story 里，不在页面 HTML 里）。
+- **手动补齐 2 条**（不耗 Gemini）：S1 表格后补一句「有向图下邻接表的查边与遍历出邻居均为 `$O(\text{out-deg}(u))$`」；W4 spec 与 story 的措辞改成「两条 MST 并列 37，按字母序 Kruskal 取 AH8、Prim 取 BC8」。
+- **verify web**：启动后被用户叫停（「gemini 省着点用」）——CS170 样张的网页**没有完成独立二轮 verify**；PDF 半场是 audit + fix + verify `NO ERRORS` 全过的。
+- **重新 build → deploy → check_page**：全项 PASS（46 beats、365 个 mjx、122/122 揭示、0 溢出、`widgets_smoke`：4 widgets、8 inputs、10 buttons 全部操作、3 个重渲染、0 报错、console/page 错误 0）。
+- 叫停时留下的 `.lock-gemini` 已按文档清掉（新版也会在下次运行时按 PID 自动回收）。
+
+> `examples/cs170/` 即上述状态：PDF 过门禁；网页过 webaudit（4 条 B 类已全部处理）+ 真实浏览器 QA（含 widget 冒烟），但**未做独立 verify web**。
 
 ### 对照验收标准
 
@@ -44,7 +59,7 @@
 |---|---|
 | P1 产物存在可用 | ✅ PDF 4 页 + HTML（7 节 / 4 widget / 45 beats）；无占位符 |
 | P2 内容质量 | ✅ PDF 半场：官方材料、worked examples、audit 修 7 处、verify `NO ERRORS`。⚠️ 网页半场：webaudit / verify web 因限流未完成 |
-| P3 Web 设计验收 | ✅ `check_page.cjs` 全项 PASS：Times New Roman；361 个 `mjx-container`、0 残留 `$`；1280 / 390 无横向溢出；question-first 初始 0/7 → 滚完全部 7/7 揭示、121/121 逐块出现；JS 错误 0、console 错误 0、坏请求 0；截图目检干净。⚠️ 同上：文本内容未过独立审计 |
+| P3 Web 设计验收 | ✅ `check_page.cjs` 全项 PASS：Times New Roman；365 个 `mjx-container`、0 残留 `$`；46 beats、7 节；1280 / 390 无横向溢出；question-first 初始 0/7 → 滚完全部 7/7 揭示、122/122 逐块出现；`widgets_smoke`（4 widgets、8 inputs、10 buttons 全部操作、3 个重渲染、0 报错）；JS 错误 0、console 错误 0、坏请求 0；截图目检干净。⚠️ 网页通过了 webaudit（4 条 B 类措辞建议已全部处理），但未做独立二轮 `verify.py web`（为省 Gemini 中途停止） |
 | P4 PDF 质量 | ✅ 4 页双栏、4 张 TikZ、逐页 PNG 目检无空页/溢出/缺字 |
 | P5 过程与忠实度 | ✅ 原个人工程 md5 未变；未发布、未 push；工作区留有完整可复用资产；模型分工基本符合（agent 仅做一处最小 LaTeX 收紧并记录在案） |
 
@@ -63,8 +78,11 @@
 | 页面自动请求 `/favicon.ico` → 控制台 404 噪声 | `templates/build.py`、`restyle.py`、`deploy_build.py` 的 `<head>` 加 `<link rel="icon" href="data:,">`；重跑 QA 后 consoleErrors 为空 |
 | verify 重审时旧分片产物被跳过 | 文档写明：改完先删 `work/verify/<key>.<i>*`（或换 `TAG`）再重跑 |
 | agent 后台长跑 2 小时被系统超时杀掉 | 文档写明：流水线按阶段分次跑；被杀后重跑同一条命令，已有产物自动跳过 |
+| 闭环没闭上：verify FAIL 要人接手、widget 不在审计范围、QA 不点控件 | 新增 `run_all.py`（阶段 → verify 失败自动收集条目让 Gemini 修 → 重编译/重建 → 删旧分片 → 重审，默认最多 2 轮 → `deploy_build` → `check_page`；退出码 0 才算过）；`webaudit` / `verify.py web` 通过 `wtext.cjs` 无头渲染把每个 widget 的初始可见文本、控件清单和 spec 纳入审计（JS 源码不发给模型）；`check_page.cjs` 增加 `widgets_smoke`（range 拉到 min/mid/max、点按钮，不许抛错且应重渲染） |
+| OLD/NEW 修复两处 MISS：同一单元格出现两次、句子只存在于 spec/JS 渲染文本 | `run_all`/`_fix` 打印 MISS 不阻塞；重复单元格改为在表后补一句说明；spec/story 措辞手改；本样张 4 条 B 类全部闭环（2 自动 + 2 手工） |
+| `widgets_smoke` 初次把嵌套 `.widget` 数成 8 个 | 只取顶层 `.widget`（`!w.parentElement.closest('.widget')`），实际 4 个 widget、8 inputs、10 buttons |
 
-离线回归：`tests/tools/test_starter_units.py`（13 项：unfence / clean_reply / split_chunks / pairs / 死锁回收 / 假 sender 的 `/sorry` 报错路径与清洗去围栏路径），全部通过。
+离线回归（`tests/tools/test_starter_units.py`，不在公开仓库）：15 项通过，新增 widget 分块边界与 `widget_text` 空目录检查；`wtext.cjs` 与 `check_page.cjs` 在本机 headless Chromium 实测通过。
 
 ## 样张（`examples/cs170/`）
 

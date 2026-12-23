@@ -24,11 +24,15 @@ import pipe
 
 V = pipe.R / 'work' / 'verify'
 
-RULE = """Report ONLY statements, formulas, numbers, code or figure content that are actually wrong, or that would lead a student to a wrong exam answer. Re-derive the numeric examples. Do not report missing caveats, style, or standard course simplifications. Each as "### A1. item/section — title" with Source: exact substring, verbatim, ONE line, in backticks; Why; Corrected (shortest). If nothing is wrong, answer exactly: NO ERRORS. Plain Markdown only."""
+RULE = """Report ONLY statements, formulas, numbers, code, figure or widget content that are actually wrong, or that would lead a student to a wrong exam answer. Re-derive the numeric examples. For a widget, check the labels, displayed numbers, initial state and controls against its spec and numeric acceptance cases. Do not report missing caveats, style, or standard course simplifications. Each as "### A1. item/section — title" with Source: exact substring, verbatim, ONE line, in backticks; Why; Corrected (shortest). If nothing is wrong, answer exactly: NO ERRORS. Plain Markdown only."""
 
 
 def web(work_id, n):
-    return '\n'.join(pipe.block(pipe.rd(pipe.R / f'work/{work_id}/web/gem/S{k}.out.md'), 'html') for k in range(1, n + 1))
+    t = '\n'.join(pipe.block(pipe.rd(pipe.R / f'work/{work_id}/web/gem/S{k}.out.md'), 'html') for k in range(1, n + 1))
+    wdir = pipe.R / f'work/{work_id}/web/widgets'
+    wt = pipe.widget_text(wdir) if wdir.exists() else ''
+    if wt: t += '\n\n=== WIDGETS (each: rendered visible text at load, control inventory, then its SPEC with numeric acceptance cases; JS source not shown) ===' + wt
+    return t
 
 
 def pdf(rel_tex, rel_figs=None):
@@ -38,14 +42,8 @@ def pdf(rel_tex, rel_figs=None):
     return t
 
 
-def split(t, n=7500):
-    ps = [p for p in __import__('re').split(r'(?=\\section\*?\{|<section|\n--- D\d)', t) if p.strip()]
-    out = ['']
-    for p in ps:
-        if out[-1] and len(out[-1]) + len(p) > n:
-            out.append('')
-        out[-1] += p
-    return out
+def split(t, n=12000):
+    return pipe.split_chunks(t, n)
 
 
 def main(argv):
@@ -74,8 +72,8 @@ def main(argv):
     elif mode == 'web':
         work_id, n = rest[0], int(rest[1])
         text = web(work_id, n)
-        desc = 'web page (HTML)'
-        n_split = 7500
+        desc = 'web page (HTML article + interactive widget HTML with specs)'
+        n_split = 40000 if site == 'gpt' else 12000
     else:
         print('unknown mode, use pdf or web')
         return 2

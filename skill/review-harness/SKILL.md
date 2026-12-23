@@ -24,7 +24,7 @@ description: 个人复习知识资产 Harness（One Session, One Chat, One Archi
 
 | 位置 | 内容 |
 |---|---|
-| 仓库 `starter/` | **可复制的脚手架**：`pipe.py`（PDF+Web 流水线）、`verify.py`（二轮审核）、`deploy_build.py`（组装）、`restyle.py`/`hub.css`/`hub.js`（70hub 外观运行时）、`hx.js`（分发/归档）、`chunk.py`、`q.js`、`extract_pdf.py`、`check_page.cjs`（真实浏览器 QA）、`templates/`、`configs/example.json`、`prompts/` |
+| 仓库 `starter/` | **可复制的脚手架**：`pipe.py`（PDF+Web 流水线）、`verify.py`（二轮审核）、`run_all.py`（一键闭环：生产 → verify 失败自动修 → 重审 → 组装 → 浏览器 QA）、`deploy_build.py`（组装）、`restyle.py`/`hub.css`/`hub.js`（70hub 外观运行时）、`hx.js`（分发/归档）、`chunk.py`、`q.js`、`extract_pdf.py`、`check_page.cjs`（真实浏览器 QA + widget 冒烟）、`wtext.cjs`（给审计用的 widget 无头渲染文本）、`templates/`、`configs/example.json`、`prompts/` |
 | 仓库 `skill/review-harness/` | 本 skill；`references/pipeline.md`（逐阶段契约与命令）、`references/design-decisions.md`、`references/LIVING_DESIGN_PHILOSOPHY.md`、`assets/work-order-template.md`、`scripts/` |
 | 仓库 `examples/cs170/` | 泛化测试样张（CS170 Graphs 的 PDF + 网页），测试经过与教训见 `docs/TESTING.md` |
 
@@ -71,9 +71,10 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
    python verify.py pdf <key> work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
    python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
    ```
-   `work/verify/<key>*.audit.md` 必须全部 `NO ERRORS`（`SITE=gemini`，Gemini-only；可选 `TAG`）。
+   `work/verify/<key>*.audit.md` 必须全部 `NO ERRORS`（`SITE=gemini`，Gemini-only；可选 `TAG`）。`webaudit` / `verify web` 会带上各 widget 的渲染文本、控件与 spec（不含 JS），一并审计。
+   **一键闭环**：`python run_all.py <ID> all`（或 `pdf` / `web` 分段）按序跑完整条流水线；verify 失败时自动收集失败分片 → Gemini 修复 → 重编译/重建 → 删旧分片 → 重审（`--max-rounds`，默认 2 轮）→ `deploy_build.py` → `check_page.cjs`；退出码 0 才表示全部门禁通过，中途被杀重跑同一命令即可续跑。
 6. **组装**：`python deploy_build.py` 读取 `configs/*.json` 里有 `deploy` 块的条目 → `deploy/<course>/<slug>.html`、`<course>-<slug>.pdf`、`index.html`。
-7. **真实浏览器 QA**：`node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots <dir> --json <out.json>`（字体/ MathJax / question-first 揭示 / 390px 溢出 / JS 错误 / PDF 大小），必须全 PASS。
+7. **真实浏览器 QA**：`node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots <dir> --json <out.json>`（字体/ MathJax / question-first 揭示 / 390px 溢出 / JS 错误 / PDF 大小 / widget 冒烟：逐个拉 range、点按钮不报错且重渲染），必须全 PASS。
 8. **发布**（用户授权后）：门禁通过才上传（如 OCF：`scp -r deploy/<course> <user>@ssh.ocf.berkeley.edu:public_html/` → `chmod -R a+rX` → `curl` 200）。
 
 ## 流程 D：官方材料冷启动（没有教学对话 / 没有 raw）
