@@ -17,7 +17,7 @@ description: 个人复习知识资产 Harness（One Session, One Chat, One Archi
 6. **Chat Thinks, Agent Executes**：教学设计与数学判断交给强模型；Agent 只做收集、调度、集成、测试、证据；最终学生可见文案由 Gemini 写，Agent 不自行发明。
 7. **发布前必须过审计门禁**：`work/verify/*.audit.md` 全部含 `NO ERRORS` 才可部署；报告证据，不声明成功。
 8. **公开材料脱敏**：公开 Review Hub 不出现个人信息、私人对话、学习进度；把学生困惑写成通用 Pitfall；`USER #n` 引用只留在私人笔记。
-9. **省访问（防限流）**：网页版 Gemini 调用要贵在精——`web_chat.js check` 全程最多查一次；不做无意义的重试、轮询或重复审核；提示词按输入上限拆（Gemini ≤ ~17.5K 字符：`pipe.py` 自动分块 audit/webaudit，verify 分片 ≤ 12K）；只发精炼笔记/大纲，不发原始长文。**限流**：日志出现 `google.com/sorry` 就是 Google 已经拦了（人机验证），立刻停手等 30–60 分钟再续跑，不要循环重试、不要换 GPT；已完成产物会自动跳过。**选择器改版**：手工发若报 `no model picker` / `no menu item /Neon/`（菜单文本变成 `Deeper analysisNeon` 这类粘连形式），加 `--no-model` 重发（`pipe.py` / `verify.py` 会自动回退 `--no-model`；也可自备 `WEB_CHAT_JS` 把 picks 改成 `[/Neon/]`）。
+9. **省访问（防限流）**：网页版 Gemini 调用要贵在精——`web_chat.js check` 全程最多查一次；不做无意义的重试、轮询或重复审核；提示词按输入上限拆（Gemini ≤ ~17.5K 字符：`pipe.py` 自动分块 audit/webaudit，verify 分片 ≤ 15.6K，连提示词仍 < 17.5K）；只发精炼笔记/大纲，不发原始长文。**限流**：日志出现 `google.com/sorry` 就是 Google 已经拦了（人机验证），立刻停手等 30–60 分钟再续跑，不要循环重试、不要换 GPT；已完成产物会自动跳过。**选择器改版**：手工发若报 `no model picker` / `no menu item /Neon/`（菜单文本变成 `Deeper analysisNeon` 这类粘连形式），加 `--no-model` 重发（`pipe.py` / `verify.py` 会自动回退 `--no-model`；也可自备 `WEB_CHAT_JS` 把 picks 改成 `[/Neon/]`）。
 10. **不用 GPT（ChatGPT 无额度）**：所有「chat」一律走 Gemini——大纲、审计、分镜、verify 全部由 Gemini 回答（`pipe.chat('gpt', …)` 内部自动改走 Gemini，并以 `~~~markdown` 源格式返回、自动去围栏）。**永远不要设 `ALLOW_GPT=1` 或 `NO_GPT=0`**，除非用户明确说 ChatGPT 可以用了。
 
 ## 资产与脚手架
@@ -64,7 +64,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 
 1. **Map（弱模型）**：`python chunk.py <ID> "<label>"` 切块生成 `p0k.txt`；并行 `node q.js ds work/<ID>/p0k.txt <workdir>` → `notes0k.md`（只写块内内容、引用 `USER #n`、中文讨论译英、不编造）。outline 阶段自动合并为 `work/<ID>/notes_all.md`。
 2. **注册**：写 `configs/<ID>.json`（`id/course/cdesc/topic/name/sub/L/tex/pages/words/secs/nfig/wsecs/wwords/nw/story/extra/deploy`）；`extra` 必须列出薄弱点（每个配 worked example）与官方考试约定（只写官方写明的）。
-3. **PDF**：`python pipe.py <ID> outline sections figs assemble audit fix`（Gemini 大纲 → Gemini 逐节写 LaTeX → DeepSeek 画 TikZ → tectonic 编译 → Gemini 分段审计（`pipe.py` 自动按 ≤13K 字符分块）→ Gemini 以 OLD/NEW 对做最小修复）。
+3. **PDF**：`python pipe.py <ID> outline sections figs assemble audit fix`（Gemini 大纲 → Gemini 逐节写 LaTeX → DeepSeek 画 TikZ → tectonic 编译 → Gemini 分段审计（`pipe.py` 自动按 ≤15.6K 字符分块）→ Gemini 以 OLD/NEW 对做最小修复）。
 4. **Web**：`python pipe.py <ID> story webtext widgets build webaudit webfix`（Gemini 分镜（输入 = 精简 `outline.md` + `templates/design_rules.md`）→ Gemini 写 HTML → GLM 写 widget（很慢或超时会自动回退 DeepSeek-Flash；也可 `WIDGET_MODEL=ds` 直接用 DS）→ build → Gemini 分段审计 → Gemini 修复）。
 5. **独立二轮审核**：
    ```bash
@@ -100,7 +100,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 | 调度、转发、浏览器测试、部署、终检 | 本地 Agent（Qoder/Claude） | 只做这些，不做重度写作 |
 
 - **只用 Gemini**：`pipe.py` / `verify.py` 的 `ALLOW_GPT` 默认 0，ChatGPT 永不被调用；`gpt` 阶段（outline/audit/story/webaudit）自动改走 Gemini，要求 `~~~markdown` 源格式并由 `pipe.py` 去围栏。
-- **Gemini 输入上限 ~20K 字符**：`outline_prompt` / `story_p` 超过 17.5K 会直接报错（压缩 `notes00.md` 到 ~10K 字符、`outline.md` 到 ~1,100 词）；`audit` / `webaudit` 自动按 ≤13K 分块逐片发送；`verify.py` 分片 ≤12K。
+- **Gemini 输入上限 ~20K 字符**：`outline_prompt` / `story_p` 超过 17.5K 会直接报错（压缩 `notes00.md` 到 ~10K 字符、`outline.md` 到 ~1,100 词）；`audit` / `webaudit` 自动按 ≤15.6K 分块逐片发送；`verify.py` 分片 ≤15.6K（连提示词仍 < 17.5K）。
 - **限流 / 残留锁 / UI 标签**：`google.com/sorry` → 等 30–60 分钟再跑（`pipe.chat()` 会直接报清楚的限流错，不再盲目重试）；被杀掉的进程留下的 `.lock-gemini` 会在下次运行时按 PID 自动回收（也可手动删）；Gemini 回复里夹带的 `Show code` / `Gemini said` 会被 `pipe.chat()` 自动清掉。
 - **长跑分段**：流水线按阶段分次运行（PDF 一段、Web 一段、verify 单独跑），单条后台命令别跑过 1 小时；中途被杀就重跑同一条命令，已有产物自动跳过。
 - Qoder 403 = 配额问题，停那条线；Gemini 普通拒绝/报错 → 重试一次；`no model picker` → 加 `--no-model`。

@@ -57,8 +57,8 @@
 
 | 项 | 结果 |
 |---|---|
-| P1 产物存在可用 | ✅ PDF 4 页 + HTML（7 节 / 4 widget / 45 beats）；无占位符 |
-| P2 内容质量 | ✅ PDF 半场：官方材料、worked examples、audit 修 7 处、verify `NO ERRORS`。⚠️ 网页半场：webaudit / verify web 因限流未完成 |
+| P1 产物存在可用 | ✅ PDF 4 页 + HTML（7 节 / 4 widget / 46 beats）；无占位符 |
+| P2 内容质量 | ✅ PDF 半场：官方材料、worked examples、audit 修 7 处、verify `NO ERRORS`。⚠️ 网页半场：webaudit 完成（4 条 B 类措辞建议全部处理），独立 verify web 未跑（为省 Gemini 中途停止） |
 | P3 Web 设计验收 | ✅ `check_page.cjs` 全项 PASS：Times New Roman；365 个 `mjx-container`、0 残留 `$`；46 beats、7 节；1280 / 390 无横向溢出；question-first 初始 0/7 → 滚完全部 7/7 揭示、122/122 逐块出现；`widgets_smoke`（4 widgets、8 inputs、10 buttons 全部操作、3 个重渲染、0 报错）；JS 错误 0、console 错误 0、坏请求 0；截图目检干净。⚠️ 网页通过了 webaudit（4 条 B 类措辞建议已全部处理），但未做独立二轮 `verify.py web`（为省 Gemini 中途停止） |
 | P4 PDF 质量 | ✅ 4 页双栏、4 张 TikZ、逐页 PNG 目检无空页/溢出/缺字 |
 | P5 过程与忠实度 | ✅ 原个人工程 md5 未变；未发布、未 push；工作区留有完整可复用资产；模型分工基本符合（agent 仅做一处最小 LaTeX 收紧并记录在案） |
@@ -68,7 +68,7 @@
 | 现象 | 修复 |
 |---|---|
 | ChatGPT 无额度 / 被禁 | `pipe.py` / `verify.py` 默认 `ALLOW_GPT=0`；`gpt` 阶段改走 Gemini，fenced Markdown + 自动去围栏；skill 铁律 10 写死 |
-| Gemini 输入上限 ~20K 字符 | `MAX_PROMPT=17500` 硬上限（outline/story 超限直接报错并提示压缩 notes）；`split_chunks(≤13K)` 自动分块 audit/webaudit；verify 分片 ≤12K；outline ≤ ~1,100 词、story ≤ ~1,400 词 |
+| Gemini 输入上限 ~20K 字符 | `MAX_PROMPT=17500` 硬上限（outline/story 超限直接报错并提示压缩 notes）；`split_chunks(≤15.6K)` 自动分块 audit/webaudit；verify 分片 ≤15.6K（连提示词仍 < 17.5K）；outline ≤ ~1,100 词、story ≤ ~1,400 词 |
 | 菜单文本粘连 `Deeper analysisNeon` → `no menu item /Neon/` | `pipe.chat()` 选择器报错自动 `--no-model` 重发；文档写明 `picks: [/Neon/]` 与 `WEB_CHAT_JS` 覆盖法；SKILL 铁律 9 更新 |
 | `google.com/sorry` 限流（重试反而更糟） | `pipe.chat()` 识别 `/sorry/` 立即抛 `Gemini is rate-limited by Google ...`，不盲目重试、不换 GPT；文档写明冷却 30–60 分钟后续跑 |
 | 后台被杀留下 `.lock-gemini`，下次干等 90 分钟 | 锁目录写入 PID；下次运行发现 PID 已死自动回收（`stale lock ... reclaiming`）；退出容错 |
@@ -84,8 +84,35 @@
 
 离线回归（`tests/tools/test_starter_units.py`，不在公开仓库）：15 项通过，新增 widget 分块边界与 `widget_text` 空目录检查；`wtext.cjs` 与 `check_page.cjs` 在本机 headless Chromium 实测通过。
 
+## 性能账本（trial-1b 实测）
+
+Gemini 网页版调用（不含被限流/拒答重试、verify web 被掐掉的 1 次）：
+
+| 阶段 | 次数 | 输入字符 | 输出字符 | 单次耗时 |
+|---|---|---|---|---|
+| outline | 1 | 16.0K | 10.6K | 100 s |
+| sections | 7 | 23.8K（合计） | 18.7K | 40–63 s |
+| PDF audit | 2 | 26.1K | 5.0K | 120–131 s |
+| PDF fix | 1 | 5.0K | 1.3K | 40 s |
+| PDF verify | 3 | 27.8K | ~50 | 60–90 s |
+| story | 1 | 17.0K | 19.9K | 93 s |
+| webtext | 7 | 46.4K | 26.2K | 40–63 s |
+| webaudit（含 widget） | 4 | 42.9K | 4.7K | 50–112 s |
+| webfix | 1 | 4.7K | 1.4K | 30 s |
+
+- **合计 27 次调用 / ~209K 输入字符 / ~87K 输出字符**（约 5–7 万 tokens）；纯模型等待 ≈ 28 分钟（平均 ~65 s/次），加上每次开标签/选模型/删会话的 ~8–12 s 浏览器开销，Gemini 这段约 33–38 分钟。
+- **本地模型是更大的时间头**：TikZ 画图 1 次 DeepSeek ~6 分钟；widgets 阶段 GLM 空转 23 分钟无产出 + 回退 DeepSeek 24 分钟（W1–W3 约 5–8 分钟出来，W4 拖到 ~17 分钟）→ 共 47 分钟；本地确定性步骤（tectonic、deploy_build、check_page、wtext）合计 < 30 秒。
+- **主要浪费与处理**：
+  1. picker 失效 + 等残留锁（15:51–16:05，~14 分钟）→ 已修：自动 `--no-model` 回退、死锁按 PID 回收。
+  2. Google 限流（17:51–17:54 三次 NOT_READY）→ 已修：见 `/sorry` 立即停手；为省配额最后停掉了 verify web（差 1 阶段没闭环）。
+  3. GLM 空转 23 分钟 → 已加 `WIDGET_TIMEOUT`（默认 900 s）超时回退 DeepSeek；GLM 不稳时直接 `WIDGET_MODEL=ds`。
+  4. 分块偏保守：13K/12K 上限让同样的文本多拆了 3 次调用（PDF verify 3→2、web audit 4→3、web verify 4→3）→ 已把 audit/webaudit/verify 分块上限调到 **15.6K**（整条 prompt 仍 < 17.5K 硬上限），本样张 QA 调用 15→12 次（-20%，约省 3–4 分钟、~35K 输入字符）。
+  5. story 输出 19.9K 字符（~3,100 词）是 1,400 词目标的 2.2 倍，还把后续 webtext 的输入撑大 → 已加词数 warning（153 行起）；更诚实的做法是把 storyboard 目标放宽到 ~2,200 词或精简 widget spec 要求。
+  6. 每条 prompt 都重复固定上下文（webtext 每条都带 spine + guardrails[:3500]；sections 每条都带 diagram plan），合计约 30–40K 输入字符（总输入的 ~15%）；削减会牺牲一致性，暂留。
+  7. 双审（audit + verify）占内容 QA 调用的全部（PDF 5 次 / Web 7 次，约占全部调用一半）——这是有意的质量门：audit 抓到 7 处真错、verify 又抓到 1 处，不建议砍。
+
 ## 样张（`examples/cs170/`）
 
 - `cs170-graphs.pdf` —— 4 页 Review Sheet（PDF 半场过了 audit + verify `NO ERRORS`）
-- `graphs.html` —— 经 `deploy_build.py` restyle 的交互复习页（网页内容**未经** webaudit / verify，仅用于展示流程产出与浏览器 QA 形态）
+- `graphs.html` —— `deploy_build.py` restyle 的交互复习页（7 节、4 widget、46 beats；过 webaudit 与真实浏览器 QA 含 widget 冒烟；未做独立 verify web）
 - `outline.md` —— Gemini 产出的结构大纲；`qa.json` —— `check_page.cjs` 结果（已去掉本机路径）；`screenshots/` —— 桌面与手机截图

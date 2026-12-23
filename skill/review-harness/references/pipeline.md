@@ -21,7 +21,7 @@
 
 - 专用 Chrome 以 `--remote-debugging-port=9222` 运行并已登录 chatgpt.com 与 gemini.google.com（`web_chat.js`、`hx.js`、`fetch_chat_json.cjs` 都连它）。
 - `web_chat.js` 发送器（`~/.qoder-cn/skills/chat/web_chat.js`）支持：`check [gpt|gemini]`、`send <gpt|gemini> <prompt> <out> [--timeout N] [--no-model] [--title t] [--delete]`。
-- **省访问规则**：`check` 整个任务最多做一次（只查要用的站）；`out` 已有内容时 `pipe.chat()` 会跳过不重发；Gemini 若报 `no model picker` / `no menu item` / `no effort slider` 就加 `--no-model` 重发（`pipe.chat()` 自动回退）；Gemini 输入上限 ~20K 字符 → `pipe.py` 对超过 17.5K 的 outline/story prompt 直接报错，对 audit/webaudit 按 ≤13K 自动分块，`verify.py` 分片 ≤12K；日志出现 `google.com/sorry` 即被 Google 限流/人机验证，停手等 30–60 分钟再续跑（`pipe.chat()` 会直接抛限流错，不会盲目重试）。
+- **省访问规则**：`check` 整个任务最多做一次（只查要用的站）；`out` 已有内容时 `pipe.chat()` 会跳过不重发；Gemini 若报 `no model picker` / `no menu item` / `no effort slider` 就加 `--no-model` 重发（`pipe.chat()` 自动回退）；Gemini 输入上限 ~20K 字符 → `pipe.py` 对超过 17.5K 的 outline/story prompt 直接报错，对 audit/webaudit 按 ≤15.6K 自动分块（连提示词仍 < 17.5K 硬上限），`verify.py` 分片 ≤15.6K；日志出现 `google.com/sorry` 即被 Google 限流/人机验证，停手等 30–60 分钟再续跑（`pipe.chat()` 会直接抛限流错，不会盲目重试）。
 - Python：PyMuPDF（`fitz`）、beautifulsoup4；Node：Playwright 或 puppeteer + 一个 Chromium 可执行文件（给 `check_page.cjs` 的 `CHROME_EXE`）；tectonic；Qoder CLI（`qoderclicn`，`q.js` 用 `-p -m DeepSeek-Flash|GLM-5.3-Flash --no-session-persistence --permission-mode bypass_permissions -w <wd>`，超时 30 分钟）。
 
 ## 1. 归档（hx.js；有教学对话时）
@@ -101,7 +101,7 @@ python <skill>/scripts/extract_pdf.py <source_dir> work/<ID>/src_txt
 | `figs` | Qoder DeepSeek | `ds_figs.txt` → `tex/figs/Dk.tex` | 用 `templates/preamble.tex` 与 `templates/ds_figs.txt`；要求检查每个数字/公式，渲染 PNG 看标签无重叠 |
 | `assemble` | 脚本 | `templates/sheet_base.tex` + 各节 → `tex/<tex>.tex` | 把 `%FIG: Dk` 换成 `\begin{center}\input{figs/Dk}\end{center}`；`%%TITLE%%` 替换为 `<course> Final Review — <name>`；自动修 Unicode 标点 |
 | `tex`（assemble 内） | 脚本 | tectonic → `tex/<tex>.pdf` + `pg*.png` | `compile_tex`；检查页数 |
-| `audit` | Gemini（```markdown 源） | `tex/<tex>.tex` 正文 + 图 → 自动按 ≤13K 字符分块 → `audit_p<k>.md` → `audit<k>.md` → 合并 `audit.md` | 逐公式/推导/符号/数值/表/图；`## A. Definitely wrong` / `## B. Imprecise, worth fixing` / `## F. Figures`；每条 Source（逐字单行）/Why/Corrected；无错写 `NO ERRORS`；其他分块未展示，不报缺失引用 |
+| `audit` | Gemini（```markdown 源） | `tex/<tex>.tex` 正文 + 图 → 自动按 ≤15.6K 字符分块 → `audit_p<k>.md` → `audit<k>.md` → 合并 `audit.md` | 逐公式/推导/符号/数值/表/图；`## A. Definitely wrong` / `## B. Imprecise, worth fixing` / `## F. Figures`；每条 Source（逐字单行）/Why/Corrected；无错写 `NO ERRORS`；其他分块未展示，不报缺失引用 |
 | `fix` | Gemini | `audit.md` + 源 → `gem/fix*.md` → `.out.md` | 每 8 条一组；```text 块内 `OLD:` / `NEW:` 对（OLD 逐字唯一），结尾 `DONE-DONE`；只在恰好命中一次时替换；打印 applied x/y；重编译 |
 
 PDF 检查：`work/<ID>/tex/pg*.png` 逐页看图（无空页/溢出/缺字）。
@@ -114,7 +114,7 @@ PDF 检查：`work/<ID>/tex/pg*.png` 逐页看图（无空页/溢出/缺字）�
 | `webtext` | Gemini | `web/gem/S<k>.md` → `S<k>.out.md`（```html 代码块） | 复用 `templates/web_header.md` 的文章头规则（`pipe.py` 替换课程/主题）；代码与位串放 `<code>`（转义），TeX 内 `\lt`/`\gt`；表格 ≤4 列短列；widget 引导句只提规格里有的控件 |
 | `widgets` | Qoder GLM（慢/超时自动回退 DeepSeek） | `web/widgets/<k>.spec.md` + `p<k>.txt` → `W<k>.html` | 模板 `templates/widget_prompt.txt`；并发 3；文本极简；720px 与 343px 无标签重叠；核对数值验收用例；`WIDGET_MODEL=ds` 可跳过 GLM，GLM 单次超 `WIDGET_TIMEOUT`（默认 900s）失败自动用 `q.js ds` 重试 |
 | `build` | 脚本 | `templates/build.py` 改标题/副标题/section 数 → `web/build.py` → `web/page.html` | 把 `gem/S*.out.md` 与 `widgets/W*.html` 组装成完整页面（Times New Roman、MathJax SVG、details.check 揭示规则） |
-| `webaudit` | Gemini（```markdown 源） | 全部 HTML 文本 + **widget 的渲染文本/控件/规格** → 自动按 ≤13K 字符分块 → `web/audit_p<k>.md` → `web/audit<k>.md` → 合并 `web/audit.md` | 审计每公式/推导/符号/数值/自测答案，以及每个 widget 的标签、显示数字、初始状态、控件与 spec 数值验收用例是否一致（widget JS 源码不交给审计；用 `wtext.cjs` 无头渲染取初始可见文本与控件清单）；格式同 PDF |
+| `webaudit` | Gemini（```markdown 源） | 全部 HTML 文本 + **widget 的渲染文本/控件/规格** → 自动按 ≤15.6K 字符分块 → `web/audit_p<k>.md` → `web/audit<k>.md` → 合并 `web/audit.md` | 审计每公式/推导/符号/数值/自测答案，以及每个 widget 的标签、显示数字、初始状态、控件与 spec 数值验收用例是否一致（widget JS 源码不交给审计；用 `wtext.cjs` 无头渲染取初始可见文本与控件清单）；格式同 PDF |
 | `webfix` | Gemini | OLD/NEW 对修 `web/gem/S*.out.md`（和 `web/widgets/W*.html`）后重建 | 同 PDF `_fix` |
 
 ## 6. 二轮独立审核（NO ERRORS 门禁）
@@ -127,7 +127,7 @@ python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
 
 - 环境变量：`SITE=gemini`（默认，也是唯一选项；`ALLOW_GPT=1` 才允许 `gpt`）；`TAG` 输出后缀。
 - 审核规则：只报「确实错误或会误导考试」的陈述/公式/数字/代码/图内容；重新推导数值例子；不报缺少 caveat、风格、常规课程简化；每条 `### A1. item/section — title` + Source（逐字单行）/Why/Corrected；**无错误时必须精确回答 `NO ERRORS`**。
-- 分片：Gemini ≤12,000 字符/片（上限 ~20K，留安全边际）；GPT ≤40,000。结果写 `work/verify/<key>[.<i>][TAG].audit.md` 与合并版 `<key>[TAG].audit.md`；最后打印 `GATE PASS/FAIL`。
+- 分片：Gemini ≤15,600 字符/片（连同提示词仍 < 17.5K 硬上限；模型上限 ~20K）；GPT ≤40,000。结果写 `work/verify/<key>[.<i>][TAG].audit.md` 与合并版 `<key>[TAG].audit.md`；最后打印 `GATE PASS/FAIL`。
 - 不是 `NO ERRORS` 的问题：A 类（确定错误）必须修并重跑该片；修的时候优先 `pipe.py fix` 或直接最小编辑，再 `python verify.py ...` 用 `TAG` 区分重审产物；改完要先删掉该片旧的 `work/verify/<key>.<i>[...].audit.md`（`pipe.chat()` 见到已有输出会直接跳过），再重跑。
 
 ## 6b. 一键闭环（run_all.py）
@@ -184,7 +184,7 @@ curl -s -o /dev/null -w "%{http_code} live\n" https://www.ocf.berkeley.edu/~<use
 - **长跑被超时杀**：别把整条流水线塞进一条后台命令跑超过 1 小时；按阶段分次跑（PDF 一段、verify 一段、Web 一段）；中途被杀就重跑同一条命令，已有产物 `pipe.chat()` 会跳过（注意删残留锁，见上）。
 - **story 过长**：`story.md` 目标是 ≤ ~1,400 词；超了 `pipe.py` 会打印 warning（它会被塞进每条 webtext prompt，过长可能触顶 17.5K 上限）。超限时手删 §4 Guardrails 里的重复句即可。
 - **不用 GPT**：ChatGPT 无额度。`pipe.py`/`verify.py` 默认 Gemini-only；不要设 `ALLOW_GPT=1` / `NO_GPT=0`。`pipe.py` 会把 outline/audit/story/webaudit 发给 Gemini 并要求 ```markdown 围栏输出，再自动去围栏（保留标题和公式源）。
-- **Gemini 输入上限 ~20K 字符**：会拒绝；`pipe.py` 对 outline/story prompt 设 17.5K 硬上限（超了报错，需压缩 `notes00.md` 到 ~10K 字符 / `outline.md` 到 ~1,100 词），对 audit/webaudit 自动按 ≤13K 字符分块；`verify.py` 分片 ≤12K。
+- **Gemini 输入上限 ~20K 字符**：会拒绝；`pipe.py` 对 outline/story prompt 设 17.5K 硬上限（超了报错，需压缩 `notes00.md` 到 ~10K 字符 / `outline.md` 到 ~1,100 词），对 audit/webaudit 自动按 ≤15.6K 字符分块；`verify.py` 分片 ≤15.6K（都保证整条 prompt < 17.5K）。
 - **Gemini 普通拒绝/报错**：`pipe.chat()` 最多重试 4 次（间隔 25s）；仍失败读 `.log` 排查（超长 / 页面状态 / 限流），不要改走 GPT。
 - **Qoder 配额**：日志出现 403 → 报 `Qoder quota (403)`，停止该 lane，稍后再跑。
 - **tectonic**：`TECTONIC` 可指定；缓存用 `TECTONIC_CACHE_DIR`（默认 `D:/tectonic_cache`）。

@@ -29,7 +29,7 @@
 一个**只见过这个 skill** 的隔离 Qoder 会话，只拿 CS170 官方材料、全程只用 Gemini，从零做出了 CS170 Graphs 的 4 页 Review Sheet（audit 抓出并修掉 7 处真错 → verify `NO ERRORS`）和 7 节交互网页（4 个 widget、46 beats；webaudit 的 4 条措辞建议全部处理；真实浏览器 QA 含 widget 冒烟全项 PASS）。试跑里被 Google 限流打断过一次、最后为省额度停掉了网页的独立二轮 verify web，但每一处坑都修回了 `skill/` 与 `starter/`：
 
 - ChatGPT 没额度 → 全流程 **Gemini-only**（`ALLOW_GPT=0`，大纲 / 审计 / 分镜 / verify 都由 Gemini 用 fenced Markdown 回答）
-- Gemini 输入上限 ~20K → outline/story 硬上限 17.5K 并直接报错，audit / verify 自动按 ≤13K 分块
+- Gemini 输入上限 ~20K → outline/story 硬上限 17.5K 并直接报错，audit / verify 自动按 ≤15.6K 分块（连提示词 < 17.5K）
 - 页面改版让选模型正则失效（`Deeper analysisNeon`）→ 自动 `--no-model` 回退
 - 发送太密进 `google.com/sorry` → 立刻停手等冷却，不盲目重试、不换 GPT
 - 后台被杀留下 `.lock-gemini` → 锁记 PID，死锁自动回收

@@ -9,7 +9,7 @@ Examples:
   python verify.py web B04 61B-S04 7 --topic "CS61B graphs"
 
 Env:
-  SITE=gemini     (default; chunks are kept <=12K chars, under the ~20K input limit)
+  SITE=gemini     (default; chunks are kept <=15.6K chars so the full prompt stays under MAX_PROMPT 17.5K / the ~20K input limit)
   TAG=<suffix>    (optional output suffix)
   ALLOW_GPT=1     (only if ChatGPT is available: allow SITE=gpt; default 0 = Gemini only)
 
@@ -42,7 +42,7 @@ def pdf(rel_tex, rel_figs=None):
     return t
 
 
-def split(t, n=12000):
+def split(t, n=15600):
     return pipe.split_chunks(t, n)
 
 
@@ -68,12 +68,12 @@ def main(argv):
     if mode == 'pdf':
         text = pdf(rest[0], figs)
         desc = 'sheet (LaTeX source)'
-        n_split = 40000 if site == 'gpt' else 12000
+        n_split = 40000 if site == 'gpt' else 15600
     elif mode == 'web':
         work_id, n = rest[0], int(rest[1])
         text = web(work_id, n)
         desc = 'web page (HTML article + interactive widget HTML with specs)'
-        n_split = 40000 if site == 'gpt' else 12000
+        n_split = 40000 if site == 'gpt' else 15600
     else:
         print('unknown mode, use pdf or web')
         return 2

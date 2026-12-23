@@ -81,7 +81,7 @@ def unfence(t):
     return m.group(1) if m else t
 
 
-def split_chunks(t, n=13000):
+def split_chunks(t, n=15600):
     """Split long text on section/figure/widget boundaries into chunks of at most n chars."""
     units = [p for p in re.split(r'(?=\\section\*?\{|\\subsection\*?\{|\n--- D\d|\n--- W\d|<section|\n## )', t) if p.strip()]
     chunks, cur = [], ''
@@ -308,7 +308,7 @@ Write the section now.''')
         body = rd(s.W / f"tex/{c['tex']}.tex"); i = body.find('\\begin{document}')
         if i >= 0: body = body[i + len('\\begin{document}'):]
         figs = '\n'.join('--- ' + p.name + '\n' + rd(p) for p in sorted((s.W / 'tex/figs').glob('D*.tex')))
-        chunks = split_chunks(body + '\n\n=== FIGURES ===\n' + figs, 13000)
+        chunks = split_chunks(body + '\n\n=== FIGURES ===\n' + figs, 15600)
         res = []
         for k, ch in enumerate(chunks):
             pf = s.W / f'audit_p{k+1}.md'; of = s.W / f'audit{k+1}.md'
@@ -411,7 +411,7 @@ Output the STORYBOARD only (Markdown, English, no prose, no cards/SVG/JSX):
         t = '\n'.join(block(rd(s.web / f'gem/S{x[5]}.out.md'), 'html') for x in S)
         wt = widget_text(s.web / 'widgets')
         if wt: t += '\n\n=== WIDGETS (each: rendered visible text at load, control inventory, then its SPEC with numeric acceptance cases; JS source not shown) ===' + wt
-        chunks = split_chunks(t, 13000)
+        chunks = split_chunks(t, 15600)
         res = []
         for k, ch in enumerate(chunks):
             pf = s.web / f'audit_p{k+1}.md'; of = s.web / f'audit{k+1}.md'

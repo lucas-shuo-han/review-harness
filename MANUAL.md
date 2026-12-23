@@ -324,7 +324,7 @@ python deploy_build.py
 node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf --shots shots/ --json qa.json
 ```
 
-之后的 outline → sections → audit → fix → verify → QA 与传统流程完全一样（全流程只用 Gemini：outline/audit/story/verify 也由 Gemini 回答；audit 自动按 ≤13K 字符分块）。仓库的 `examples/cs170/` 就是这条路跑出来的样张。
+之后的 outline → sections → audit → fix → verify → QA 与传统流程完全一样（全流程只用 Gemini：outline/audit/story/verify 也由 Gemini 回答；audit 自动按 ≤15.6K 字符分块，连提示词仍 < 17.5K）。仓库的 `examples/cs170/` 就是这条路跑出来的样张。
 
 想少敲命令就直接跑闭环：`python run_all.py CS170-GRAPH all`（或 `pdf` / `web` 分段）——按序执行全部阶段，verify 一旦 FAIL 就自动把失败分片的意见交给 Gemini 出 OLD/NEW 修复、重编译或重建、删旧分片、重审（最多 `--max-rounds 2` 轮），全过之后自动 `deploy_build.py` → `check_page.cjs`；**退出码 0 才表示闭环走完**。中途被杀掉就重跑同一条命令，已完成产物会自动跳过。
 
@@ -347,9 +347,9 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 - 合并提示词：能一次让 Gemini 写完的不要拆成十次；按 section 拆是为了不超 ~20K 字符上限，不是为了多聊天；
 - 精简输入：给 Gemini 发精炼 notes / 大纲，不发原始长对话；
 - `pipe.chat()` 已有 `out` 就跳过、不重发；不要删掉成功产物重跑；
-- `verify.py` 默认走 Gemini，分片 ≤12K 字符（上限 20K 留边际），别把同一个东西审两遍；
+- `verify.py` 默认走 Gemini，分片 ≤15.6K 字符（连提示词 < 17.5K，上限 20K 留边际），别把同一个东西审两遍；
 - **只用 Gemini**：ChatGPT 无额度，`pipe.py` / `verify.py` 默认 Gemini-only（`ALLOW_GPT` 默认 0，不会调用 ChatGPT）；
-- **Gemini 输入上限 ~20K 字符**：`notes00.md` 要精炼到 ≤ ~10K 字符（outline 会整段发它），`outline.md` ≤ ~1,100 词；audit / webaudit 自动分块（≤13K），verify 分片 ≤12K；
+- **Gemini 输入上限 ~20K 字符**：`notes00.md` 要精炼到 ≤ ~10K 字符（outline 会整段发它），`outline.md` ≤ ~1,100 词；audit / webaudit 自动分块（≤15.6K），verify 分片 ≤15.6K；
 - Qoder CLI 报 403 就是配额到了，停掉那条线，过一会再跑。
 
 ### 4. 从一门新课冷启动时的注意事项
