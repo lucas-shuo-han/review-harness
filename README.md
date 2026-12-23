@@ -4,158 +4,118 @@
 
 > 期末还剩三天。一学期没怎么去上课，讲义、课件、作业、往年题散在十几个文件夹里——光把它们一个个打开，两个小时就过去了。你欲哭无泪，不知道重点在哪里。
 
-别慌，让 AI 来帮你。
+**别慌，让 AI 来帮你。**
 
-`review-harness` 是一套为期末复习而生的 AI 流水线：把你的课程材料（或者你和 AI 认真学过的那段对话）变成一张能打印带进考场的 **Review Sheet（PDF）** 和一条会引导你思考的 **Interactive Review Page（HTML）**。从整理、写稿到审稿、验收，全部交给它。
+`review-harness` 是一套为期末复习而生的 AI 流水线：从考核标准逆向出重点，拆成一个个 Session 陪你学，再把学过的内容归档成能直接拿去复习的 **Review Sheet（PDF）**、**Interactive Review Page（HTML）** 和可复用的课程资产。
+
+它不挑专业，也不挑学历——只要你有东西要复习，它就是为你准备的通用工具。
 
 在线成品：[CS61C](https://www.ocf.berkeley.edu/~lucashan/cs61c/) · [EECS 182](https://www.ocf.berkeley.edu/~lucashan/cs182/) · [CS61B](https://www.ocf.berkeley.edu/~lucashan/cs61b/) · [CS170 试跑样张](examples/cs170/)
 
 ---
 
-## 期末前三天，资料还一个都没打开
+## 那，AI 怎么帮你？
 
-如果你正卡在这里：
+### ① 逆向工程：从「考什么」倒推「学什么」
 
-- 讲义、slides、作业、往年题散在不同文件夹，光打开就要两个小时；
-- 一学期没怎么去上课，不知道老师讲了什么、哪里是重点；
-- 找 AI 说「帮我复习」，换来一份看起来像那么回事、公式却经不起推敲的东西。
+考核标准就写在那里：考纲、policies、作业、往年题。再加上一个最现实的约束——你只剩几天。
 
-`review-harness` 把这三件事一件一件接住：
+AI 从考核标准往回推：这门课真正要考的重点是什么？该分成哪几个章节？哪些必须拿分、哪些可以放掉？时间够走完哪几轮？
 
-1. **先把书读薄。** 把你手上的官方材料（讲义、讨论课、作业、policies），或你和 AI 的教学对话，蒸馏成一份精炼笔记——定义、定理、算好的例子、易错点，以及你卡住的地方。
-2. **再变成两份能复习的东西。** 同一份笔记生成一张双栏 4 页的 Review Sheet（重点打星，直接打印或抄进 cheat sheet），和一条从头滚到底的 Interactive Review Page（先抛问题，你想过之后再往下滚，答案才一块块出现）。
-3. **让每一句都靠得住。** 每份成品发布前都要过两道硬门禁：独立二轮审稿逐条挑错，直到零错误（`NO ERRORS`）；真实 Chrome 把网页滚一遍、每个按钮和滑块都操作一遍，有一项报错就不算过。
+推出来的，就是一份天然由 AI 整理好的重点与章节划分，再往下是每个 Session 的一张工单：学什么、学到什么深度、怎么学。
 
----
+### ② 拆成 Session：你只管和 AI 聊着学
 
-## review-harness 是什么
+把这份重点拆成一个一个 Session。每个 Session 对应一个独立的教学对话——只讲这一件事。
 
-`review-harness` 是一套装进你的 Coding Agent 就能用的复习流水线。核心原则只有一句：**One Session, One Chat, One Archive**——一个 Session、一个对话、一份归档。
+你不需要在十几个文件夹和浏览器标签之间来回切换：讲义、作业、前面学过的笔记，都会自动作为上下文出现在这个对话里，递到面前。注意力只放在眼前这一个问题上。
 
-- **学习前**：写一张工单——学什么、学到什么程度、怎么学；
-- **学习中**：一个独立的教学对话，只讲这一件事；
-- **学习后**：对话原文进 `raw/`（只读不改），蒸馏成笔记，编译成 PDF 与网页；
-- **发布前**：独立审稿 + 真实浏览器验收。
+讲解的深度和最终要掌握的程度分开管：L1 快速激活 / L2 迁移陌生问题 / L3 深度自主推导；D1 了解 / D2 独立解释 / D3 手撕实现 / D4 工程应用。已经会的直接跳过；卡住 3 分钟给提示，非核心证明 5 分钟直接讲——把精力留给真正的难点。
 
-没有教学对话也没关系：只拿官方课程材料，照样能从零冷启动——CS170 的样张就是这么做的。
+### ③ 归档：短期能复习，长期能复用
 
-整条流水线长这样：
+学完不是结束。所有复习资料都会自动归档，分长短两份：
+
+**短期归档 —— 快速 review。** 先总结这段对话，再生成两个成品：
+
+- **Review Sheet（PDF）**：双栏 10pt、约 4 页，可直接打印或抄成考场 cheat sheet——短条目、算好的数值例子、黑白 TikZ 小图、`Pitfall / Why / Example`，`★` 标出 cheat-sheet 候选；
+- **Interactive Review Page（HTML）**：一条叙事线从头滚到底。先抛问题，你想过之后再往下滚，答案才一块块出现；拖一下滑块，能看算法一步步怎么跑。Times New Roman + MathJax SVG、零依赖交互控件、390px 无横向溢出。
+
+考前一天、考前两小时翻的，就是它。
+
+**长期归档 —— 可复用的课程资产。** 把和 AI 的交互过程原样沉淀下来：原始对话 `raw/` 一字不改；蒸馏笔记带 `USER #n` 轮次引用与卡点记录；每场结束自动归入 `Mastered / Covered / Deepening Backlog`。一学期学完，留下的是一整门课的资产，而不是一堆聊天记录。
+
+再往上一层，整门课还能长成 **Review Hub（70hub）**：Student Mode（诊断 → 个性化规划与自适应重规划 → 渐进式 Work Orders → Master Quiz（Survival / Understanding / Deep Mastery）→ Master Synthesis → Genesis of Mathematical Thinking → Capability / Connection Bank → Formal Proof → AI & Feynman Prompts → 进度与庆祝）+ Developer Mode（9 个管理标签页 + 可选 SHA-256 哈希链学习证据）。
+
+走完这一趟，你大概会说：**真的很方便——这几乎就是一套为考试而生的完美策略。**
 
 ```mermaid
 flowchart TB
-    classDef plan fill:#f6edd9,stroke:#a86f1a,color:#5a3c0c,stroke-width:1.5px
+    classDef step fill:#f6edd9,stroke:#a86f1a,color:#5a3c0c,stroke-width:1.5px
     classDef learn fill:#e8eef6,stroke:#1f4e79,color:#14314f,stroke-width:1.5px
-    classDef keep fill:#eef1f4,stroke:#5b6b7c,color:#2f3b47,stroke-width:1.5px
-    classDef dist fill:#eaf1ea,stroke:#3e6b48,color:#23402a,stroke-width:1.5px
-    classDef prod fill:#f3ecf7,stroke:#6b4a8a,color:#3f2a55,stroke-width:1.5px
+    classDef keep fill:#eaf1ea,stroke:#3e6b48,color:#23402a,stroke-width:1.5px
     classDef gate fill:#fff4e0,stroke:#c27c0e,color:#6b4400,stroke-width:2px
-    classDef fix fill:#fdeeee,stroke:#a83c3c,color:#6b1f1f,stroke-width:1.5px
     classDef pub fill:#1f4e79,stroke:#14314f,color:#ffffff,stroke-width:2px
 
-    subgraph P["① 规划 · Master Chat"]
+    subgraph R["① 逆向工程 · 从考核标准倒推"]
         direction LR
-        P1["定目标 · 诊断薄弱点"]:::plan --> P2["Work Order 工单<br/>学什么 · 学到什么程度 · 怎么学"]:::plan
+        R1["考核标准 · 考纲 · 作业 · 往年题<br/>加上你还剩多少时间"]:::step --> R2["重点 · 章节划分<br/>每个 Session 一张工单"]:::step
     end
 
-    subgraph L["② 学习 · 一个 Session 一个独立对话"]
+    subgraph S["② 拆成 Session · 和 AI 聊着学"]
         direction LR
-        L1["独立教学对话<br/>由浅入深 · 卡住就换讲法"]:::learn --> L2["追问 · 自测 · 记录卡点"]:::learn
+        S1["一个 Session 一个独立对话"]:::learn --> S2["讲义 · 作业 · 笔记<br/>自动进上下文 · 不切 tab"]:::learn --> S3["L1–L3 深度 × D1–D4 掌握"]:::learn
     end
 
-    subgraph A["③ 归档 · 无损"]
-        A1["raw/&lt;ID&gt;.md<br/>对话原文 · 只读不改"]:::keep
-    end
-
-    subgraph D["④ 蒸馏 · 分块提炼"]
+    subgraph K["③ 归档 · 短期 + 长期"]
         direction LR
-        D1["分块阅读<br/>定义 · 定理 · 易错点 · 卡点"]:::dist --> D2["精炼笔记 notes00.md<br/>约 10K 字符"]:::dist
+        K1["短期归档<br/>Review Sheet（PDF）· 交互复习页（HTML）"]:::keep
+        K2["长期归档<br/>raw/ 原文 · 蒸馏笔记 · 课程资产"]:::keep
     end
 
-    subgraph R["⑤ 生产 · 强模型写作 + 弱模型画图"]
-        direction LR
-        PDF["Review Sheet · PDF<br/>定大纲 → 逐节写 → TikZ 画图 → 双栏排版"]:::prod
-        WEB["Interactive Review Page · HTML<br/>分镜 → 逐节写 → 交互控件 → 拼装"]:::prod
-    end
+    G1{{"独立审稿 + 浏览器验收<br/>NO ERRORS ?"}}:::gate
+    PUB["发布 / 存档"]:::pub
 
-    G1{{"⑥ 独立审稿<br/>全部 NO ERRORS ?"}}:::gate
-    FIX["按审稿意见修复<br/>重新送审"]:::fix
-    G2["⑦ 浏览器验收<br/>check_page.cjs"]:::gate
-    PUB["⑧ 发布 / 存档<br/>deploy/&lt;course&gt;/"]:::pub
+    R2 --> S1
+    S3 --> K1
+    S3 --> K2
+    K1 --> G1
+    G1 -->|"通过"| PUB
+    K2 --> PUB
 
-    P2 --> L1
-    L2 --> A1
-    A1 --> D1
-    D2 --> PDF
-    D2 --> WEB
-    PDF --> G1
-    WEB --> G1
-    G1 -->|"通过"| G2
-    G1 -.->|"发现问题"| FIX
-    FIX -.-> G1
-    G2 -->|"全项通过"| PUB
-
-    style P fill:#fffaf2,stroke:#e0c48a
-    style L fill:#f7fafd,stroke:#b9cde2
-    style A fill:#f8f9fb,stroke:#c5ced8
-    style D fill:#f7fbf7,stroke:#b9d3bd
-    style R fill:#fbf8fd,stroke:#cdb9dd
+    style R fill:#fffaf2,stroke:#e0c48a
+    style S fill:#f7fafd,stroke:#b9cde2
+    style K fill:#f7fbf7,stroke:#b9d3bd
 ```
 
-学习前一张工单 → 一个独立教学对话 → 课后原文进 `raw/` → 蒸馏成笔记 → 分角色写成 PDF 与网页 → 独立审稿 → 真实浏览器验收 → 发布。
+---
+
+## 凭什么信？
+
+「AI 写的，靠得住吗？」——这是这类工具最该回答的问题。`review-harness` 的答案是两道硬门禁，发布前必须都过：
+
+1. **独立二轮审稿（`NO ERRORS`）**——换一个不看历史对话、只看成品的「审稿人」，逐条核查公式、数值与措辞；挑出就改、改完再审，直到全部分片零错误。
+2. **真实浏览器验收**——真的开 Chrome 把网页从头滚到尾：字体、公式有没有渲染出来、答案是不是滚到了才出现、手机 390px 会不会撑破、每个按钮和滑块都操作一遍；有一项报错就不算过。
+
+在此之上，还有几条从第一天起就没让过步的规矩：
+
+- 原始对话 `raw/` 只读不改，每一句都能回查原文；公开页脱敏，`USER #n` 只留在私人笔记里。
+- 排版统一 Times New Roman + MathJax SVG；先问后答、滚动揭示（≥28vh、手机 24vh，答案顶部越过视口 62%）——把阅读和思考的节奏还给你。
+- 交互控件零第三方依赖，先被无头浏览器渲染出可见文本、控件清单和数值验收用例送审，再由真实浏览器冒烟点一遍。
+- 数学正确、学习目标达成、交互可靠、视觉达标、无重大回归——就停，不无限抛光。
+
+整条流水线也不绑死任何一家模型：调度 Agent、强 Chat、本地模型三个角色都可以换（默认 Qoder + Gemini 网页版 + DeepSeek；可换 Claude Code / Codex、豆包专家模式 / Claude / 任意 API、任意 CLI 模型）。
 
 ---
 
-## 你会拿到什么
-
-**Review Sheet（PDF）** — 双栏 10pt、约 4 页，可直接打印或抄成考场 cheat sheet。短条目、算好的数值例子、黑白 TikZ 小图、`Pitfall / Why / Example` 标签，`★` 标出 cheat-sheet 候选。
-
-**Interactive Review Page（HTML）** — 一条叙事线从头滚到底的复习网页，不是幻灯片，也不是刷题 App：
-
-- 正文与标题统一 Times New Roman，公式统一 MathJax SVG；
-- **Question-First 滚动揭示**：先看到完整的问题，答案隐藏；继续下滚 ≥28vh（手机 24vh）且答案顶部越过视口 62% 时揭示一次；不用大段空白占位；上滚不重复；`prefers-reduced-motion` 立即显示；打印前全部展开；
-- 内置零依赖交互控件——拖一下滑块，看 Dijkstra 怎么一步步长出来；
-- 390px 手机屏无横向溢出，0 JS 报错。
-
-**私人知识资产** — 原始教学对话 `raw/` 一字不改；蒸馏笔记带 `USER #n` 轮次引用与卡点记录，每场结束自动归入 `Mastered / Covered / Deepening Backlog`。只给自己看。
-
-再往上是整门课的形态 **Review Hub（70hub）**：Student Mode（诊断 → 个性化规划与自适应重规划 → 渐进式 Work Orders → Master Quiz（Survival / Understanding / Deep Mastery）→ Master Synthesis → Genesis of Mathematical Thinking → Capability / Connection Bank → Formal Proof → AI & Feynman Prompts → 进度与庆祝）+ Developer Mode（9 个管理标签页 + 可选 SHA-256 哈希链学习证据）。
-
----
-
-## 为谁做的
-
-- **正在期末周、只剩几天的 CS 学生**：资料散、课没怎么听，需要马上抓住重点；
-- **用 AI 学课的人**：平时把难课啃下来过，考前一想要复习就头大；
-- **自学者 / 考研党**：手上只有官方讲义与公开课，想要体系化的复习材料；
-- **任何想留下点东西的人**：一学期学完，不该只剩一堆聊天记录。
-
----
-
-## 它和「直接问 AI」有什么不一样
-
-把资料丢给 AI 说一句「帮我复习」，和用 `review-harness` 复习，区别在这里：
-
-| 你可能担心 | review-harness 的做法 |
-|---|---|
-| AI 算错公式、编数值？ | **独立二轮审稿**：换一个不看历史对话、只看成品的「审稿人」，逐条核查公式、数值与措辞，改完再审，直到全部分片 `NO ERRORS` |
-| 网页排版崩、手机撑破？ | **真实浏览器验收**：Times New Roman、MathJax、Question-First 揭示时序、1280 / 390 无溢出、每个控件都点一遍，有一项报错就不算过 |
-| 只是把资料搬了个家？ | **设计宪法**：Question-First 先问后答、滚动揭示、零依赖交互控件、排版不变量；绝不为动效牺牲数学 |
-| 它懂不懂怎么学？ | **学习策略内建**：L1–L3 × D1–D4 双轨分级（这次花多少精力 × 最终学到什么程度）、三轮复习（Coverage → Consolidation → Exam Prep）、认知止损、每场自动三分 |
-| 要人盯着、反复返工？ | **一条命令闭环**：`python run_all.py <ID> all` —— 生成 → 二审 → 失败自动修复重审（默认最多 2 轮）→ 组装 → 浏览器验收；退出码 0 才算过 |
-| 只能用它默认的模型？ | **三个角色可换**：调度 Agent（Qoder / Claude Code / Codex…）、强 Chat（默认 Gemini 网页版，可换豆包专家模式、任意 API）、本地模型（DeepSeek / GLM / 任意 CLI） |
-
-这些做法背后的完整取舍，见 [`docs/design-decisions.md`](docs/design-decisions.md) 与 [`docs/LIVING_DESIGN_PHILOSOPHY.md`](docs/LIVING_DESIGN_PHILOSOPHY.md)。
-
----
-
-## 它真的管用：CS170 实测
+## 它真的跑过：CS170 实测
 
 一个**只见过这份 skill** 的全新 Qoder 会话，只拿 CS170 Fall 2026 的官方材料、没有任何教学对话，全程只用一个 Gemini 网页版账号，从零做出：
 
 - **4 页 Review Sheet（PDF）**：初审抓出并修复 7 处真实错误（有向图源 / 汇、Road Trip 最优响应数值、Bellman-Ford 适用条件等）；独立二审又收紧 1 处上界表述后，全部分片 `NO ERRORS`。
 - **7 节 Interactive Review Page（HTML）**：4 个交互控件、46 个逐块段落。初审的 4 条措辞建议全部处理；真实浏览器验收全项通过——Times New Roman、365 个公式节点、122/122 逐块揭示、1280 / 390 无溢出、控件冒烟（4 widgets / 8 inputs / 10 buttons）0 报错、JS / console / 坏请求 0。
 
-> 网页侧的独立 `verify.py web` 当时为节省额度未跑完，样张已如实标注；完整时间线与性能账本见 [`docs/TESTING.md`](docs/TESTING.md)，样张见 [`examples/cs170/`](examples/cs170/)。
+> 网页侧的独立 `verify.py web` 当时为节省额度未跑完，样张已如实标注；完整记录见 [`docs/TESTING.md`](docs/TESTING.md)，样张见 [`examples/cs170/`](examples/cs170/)。
 
 ---
 
@@ -182,7 +142,7 @@ Claude Code 放到 `~/.claude/skills/review-harness/`；其他 Agent 在 `AGENTS
 python run_all.py <ID> all     # 生成 → 二审（失败自动修复重审）→ 组装 → 浏览器验收
 ```
 
-环境：Python（PyMuPDF、BeautifulSoup）、Node + Playwright / Chromium、tectonic、一个登录好 Gemini 的专用 Chrome、Qoder CLI——每一样都能替换；安装细节、环境变量与适配器契约见 [`ENGINEERING.md`](ENGINEERING.md)。
+环境：Python（PyMuPDF、BeautifulSoup）、Node + Playwright / Chromium、tectonic、一个登录好 Gemini 的专用 Chrome、Qoder CLI——每一样都能换；安装细节、环境变量与适配器契约见 [`ENGINEERING.md`](ENGINEERING.md)。
 
 ---
 
