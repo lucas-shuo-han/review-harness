@@ -16,7 +16,59 @@ review-harness 是一条面向期末复习的资料生产流水线：一个 Sess
 | **Interactive Review Page** | 单文件 HTML | 一条叙事线滚到底；Times New Roman + MathJax SVG；question-first 滚动揭示（先给问题，再滚才一块块出答案）；内置无依赖交互控件；390px 无横向溢出、0 JS 报错 |
 | **私人知识资产** | `raw/` + `notes` | 原始对话一字不改；笔记带 `USER #n` 引用与卡点记录；Mastered / Covered / Deepening Backlog。不公开 |
 
-再往上是整门课的形态 **Review Hub（70hub）**：Student Mode（诊断 → 个性化路径 → 工单 → 自适应重规划）+ Developer Mode（知识图谱 / registry / prompts / specs）+ opt-in 哈希链证据。这条流水线负责为它生产内容。
+再往上是整门课的形态 **Review Hub（70hub）**：Student Mode（诊断 → 个性化路径 → 工单 → 自适应重规划）+ Developer Mode（知识图谱 / registry / prompts / specs）+ opt-in 哈希链证据。这条流水线负责为它生产内容，完整蓝图见「设计哲学 · 完整蓝图」。
+
+## 设计哲学
+
+这套东西背后是一组被期末周反复修理过的想法。完整原件在 [`docs/design-decisions.md`](docs/design-decisions.md)（每条设计背后的理由）和 [`docs/LIVING_DESIGN_PHILOSOPHY.md`](docs/LIVING_DESIGN_PHILOSOPHY.md)（70hub 设计宪法全文），下面是浓缩版。
+
+### 学习战略：先想清楚「为什么学」
+
+- **以点带面，但考纲是硬约束**：不按课程组织学习，按最终能力组织——课程只是入口（61B → 算法 / 面试；61C → 操作系统 / GPU / AI Infra；182 → ML / LLM / RL；CS70 / 170 → 算法与概率）。一句约束压住无限扩张：*考纲是覆盖约束，真实问题是叙事主线，职业能力是长期出口，自主推导是教学方式。* 期末前，考纲之外再有意思的东西也不抢复习时间。
+- **优先级 P0–P3**：**P0** 考纲覆盖、建立完整框架；**P1** 核心原理、公式、典型题、独立纸笔解题；**P2** 综合解题、真题、面试迁移；**P3** Hard Mathematics、复杂证明、手撕实现（选择性延期）。超纲与研究放进寒假 Backlog。
+- **三轮复习，把「覆盖」和「深度」在时间上解耦**：**Coverage**（把书读薄：按 Session 推进，建知识地图、打通连接，允许有些地方只是 Covered）→ **Consolidation**（把书读厚：来得及才开专项工单攻难点）→ **Exam Preparation**（PDF、Cheat Sheet、真题，恢复记忆与解题熟练度）。时间不够就从第一轮直接跳第三轮；PDF 补得了 coverage，补不了独立解题——考前必须做真题。
+- **双轨分级**：教学深度 **L1–L3**（L1 快速激活 / L2 迁移与陌生问题 / L3 深度自主推导）回答「这次花多少精力」；掌握目标 **D1–D4**（了解 / 独立解释 / 手撕实现 / 工程应用）回答「最终学到什么程度」。两者正交：目标高不等于成本高，已经会写的东西可以 D3 目标却用 L1 跳过。
+- **认知止损**：自主推导是高耗能活动，不是默认教学方式——每场最多 1–2 次 L3；已会不重复验证；普通卡住 3 分钟给提示，非核心证明 5 分钟直接讲解；疲劳时切低耗能模式。追求的是**单位精力的学习收益**，不是每道题的学习收益。
+- **自动三分**：每场结束自动归入 **Mastered / Covered / Deepening Backlog**，不要求用户自己总结。Session 完成 ≠ 全部掌握，但也不必等全部掌握才肯结束。
+- **敢于降级**：「寒假是用来把书读厚的，期末这几天是用来把考试考完的。」期末临近，冻结职业拓展与 Harness 建设。
+
+### Harness 原则：它不是自动化教学系统
+
+- **定位**：教学发生在你与 AI 的真实交互里；Harness 只负责教学前的组织（工单）和教学后的回收、整理、审核、发布——它是个人学习的知识资产生产系统，不是自动教学系统。
+- **One Session, One Chat, One Archive**：一个 Session = 一个独立教学对话 = 一个独立知识资产单元。
+- **极简**：核心只有三个文件——`sessions.json`（学了什么、到哪一步）、`routing.json`（什么任务交给谁）、`prompts/`（每类任务怎么做）。不建动态调度器、评分系统、模型竞赛或自动进化。
+- **分工哲学**：程序负责确定性；弱模型负责吞吐量（分块阅读、初步提取）；强模型负责判断力（结构、教学、综合、审核）；专项模型负责产出（前端、交互控件）；你负责目标和学习。**能用确定性程序完成的事，就不要调用模型。**
+- **`raw/` 是唯一事实来源**：永不覆盖；高价值知识必须能回查原文，不只依赖弱模型摘要。
+- **公开与私人分层**：`USER #n` 引用只留在私人笔记；公开页把学生困惑写成通用 Pitfall；超出原始材料的内容用 `[+]` 标注；不编造出处，原始考题保持原文。
+- **Chat Thinks, Agent Executes**：教学设计与数学判断归强 Chat；所有学生可见的文字由强模型写（默认 Gemini），Agent 不自行发明文案，只做收集、调度、集成、测试、证据。
+- **Thinking must materialize**：每一轮都要产出一个可用的、被独立核验过的增量；报告证据，不报告声明。
+
+### Review 页的设计宪法（来自 70hub）
+
+| 原则 | 含义 |
+|---|---|
+| **Respect Intelligence** | 信任学生的智商，不解释显而易见的操作，不加多余指示 |
+| **Protect Attention** | 每个元素都必须证明自己存在的理由 |
+| **One Focus at a Time** | 同一时刻只有一个主要认知焦点——不是一屏一个组件 |
+| **Depth Without Overload** | 保持数学的深度，同时控制呈现的负荷 |
+| **Motion With Meaning** | 动效只用来引导注意力、揭示数学关系，不做装饰 |
+| **Less, but Better** | 能删就删，而不是加更多界面元素 |
+| **Delight Through Craft** | 正确只是底线；字体、间距、公式渲染、节奏都要有设计感 |
+| **Respect Student Agency** | 阅读和思考的节奏归学生，不强迫多余点击 |
+
+- **排版是产品级不变量**：正文和标题统一 Times New Roman（桌面 18px / 手机 17px，约 1.5 行高）；公式统一走一条 MathJax SVG 管线，不混排手排公式、Unicode 近似和 LaTeX。
+- **Question-First + Scroll-to-Reveal**：学生先看到完整的问题，答案初始不可见；继续向下滚 ≥28vh（手机 24vh）且答案顶部越过视口 62% 时揭示一次；不用固定大段空白占位；向上滚不重复动画；`prefers-reduced-motion` 下瞬间显示；打印前全部展开。
+- **教学结构**：微观管组件（排版、层级、揭示、每个组件有明确教学目的）；中观管一道题（Encounter 读懂问题 → Discover 找到结构 → Solve 构造并验证 → Abstract 提炼可复用原理 → Transfer 迁移与边界，归并为 **Encounter → Solve → Generalize** 三段）；宏观管一个主题（目标、选题与顺序、覆盖与深度、真实学习时间、整体连贯）。永远不要为优化一个组件牺牲整个主题。
+- **产品信条**：Backend richness, frontend simplicity（后台可以很丰富，学生永远不用自己导航整个 DAG、自己搭课程）；Return on Time；Exploitation over Exploration（复用真题与熟悉对象，少造陌生语境）；Human-Centered Learning（不制造落后感、每个任务都庆祝、可随时停止）；Honest Estimates（时间预算保守真实，区分核心与可选）。
+- **停止规则**：数学正确、学习目标达成、交互可靠、排版达标、无重大回归——就停，剩下的进 backlog。不做无止境的装饰迭代。
+
+### 完整蓝图：Review Hub（70hub）
+
+流水线把内容做出来，整门课再往上就是 Review Hub——**学生模式 + 开发者模式**的双层形态：
+
+- **Student Mode**：Onboarding → 诊断 → Personalized Planner 与自适应重规划 → Progressive Work Orders → **Master Quiz**（Survival / Understanding / Deep Mastery）→ Master Synthesis → Genesis of Mathematical Thinking → Capability Bank / Connection Bank → Formal Mathematical Proof → AI Learning & Feynman Prompts → 学习进度与庆祝。
+- **Developer Mode**：知识图谱（DAG）/ registry / prompts / specs / evidence；Teaching Impact Evidence 采用 opt-in、SHA-256 哈希链记录；DAG 一旦批准就冻结。
+- **治理**：没有明确授权不远程发布；Counting L1 只是一节参考实现，不是套给所有模块的模板。
 
 ## 工作流程
 
@@ -252,7 +304,7 @@ qoderclicn skills list                     # 应列出 review-harness
 | `MANUAL.md` | 说明书：怎么规划、怎么复习、怎么搭 Harness、怎么用 skill、产品形态 |
 | `skill/review-harness/` | 可安装的 Agent Skill：`SKILL.md` + references + assets + scripts |
 | `starter/` | 最小可跑脚手架：`pipe.py`、`verify.py`、`run_all.py`、`deploy_build.py`、`check_page.cjs`、`wtext.cjs`、`q.js`、`hx.js`、模板与设计系统 |
-| `docs/` | 设计理念、设计决策归档、试跑记录（`TESTING.md`） |
+| `docs/` | 设计理念全文（`LIVING_DESIGN_PHILOSOPHY.md`）、设计决策（`design-decisions.md`：每条设计背后的理由）、试跑记录（`TESTING.md`） |
 | `examples/cs170/` | 试跑样张：PDF、HTML、截图、浏览器验收结果 |
 
 ## 真实产物
@@ -268,6 +320,14 @@ qoderclicn skills list                     # 应列出 review-harness
 - 不编造来源：`USER #n` 与官方材料出处可追溯；公开版脱敏
 - 网页必须经过真实浏览器验收（字体、MathJax、question-first 揭示、390px、0 报错）
 - 不回归既有产物；不做无休止的抛光
+
+### 踩过的坑（别重蹈覆辙）
+
+1. **建设进度 ≠ 掌握进度**：花了好几天做出 DAG、90 个模块、双模式的巨型 Hub，自己却几乎没消费过。工具服务于学习，不是反过来。
+2. **Selection bias**：第一场总选最熟悉的模块，后面的新模块会慢 2–3 倍；规划要留余量。
+3. **没有停止规则**就会无限抛光：先写停止条件，达标就停。
+4. **不脱敏**就会把私人对话和进度写进公开页面。
+5. **不给证据的成功声明不算数**：审计文件、真实浏览器 QA、`curl 200` 才是证据。
 
 ## License
 
