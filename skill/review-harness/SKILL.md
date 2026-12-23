@@ -14,11 +14,11 @@ description: 个人复习知识资产 Harness（One Session, One Chat, One Archi
 3. **极简 Harness**：核心配置只有 `sessions.json`、`routing.json`、`prompts/`；不建调度器/评分系统；先跑通一个真实 Session 再扩展。
 4. **不要让建设工具取代学习**：期末临近时冻结 Harness 迭代；先覆盖（把书读薄），有时间才深化（把书读厚）。
 5. **deterministic 优先**：能用脚本做的，不调用模型；脚本 > 弱模型 > 强模型 > 专项模型；高价值知识必须能回查原文，不能只靠弱模型摘要。
-6. **Chat Thinks, Agent Executes**：教学设计与数学判断交给强模型；Agent 只做收集、调度、集成、测试、证据；最终学生可见文案由 Gemini 写，Agent 不自行发明。
+6. **Chat Thinks, Agent Executes**：教学设计与数学判断交给强模型；Agent 只做收集、调度、集成、测试、证据；最终学生可见文案由强 Chat 模型写（默认 Gemini；可换，见「泛化」），Agent 不自行发明。
 7. **发布前必须过审计门禁**：`work/verify/*.audit.md` 全部含 `NO ERRORS` 才可部署；报告证据，不声明成功。
 8. **公开材料脱敏**：公开 Review Hub 不出现个人信息、私人对话、学习进度；把学生困惑写成通用 Pitfall；`USER #n` 引用只留在私人笔记。
 9. **省访问（防限流）**：网页版 Gemini 调用要贵在精——`web_chat.js check` 全程最多查一次；不做无意义的重试、轮询或重复审核；提示词按输入上限拆（Gemini ≤ ~17.5K 字符：`pipe.py` 自动分块 audit/webaudit，verify 分片 ≤ 15.6K，连提示词仍 < 17.5K）；只发精炼笔记/大纲，不发原始长文。**限流**：日志出现 `google.com/sorry` 就是 Google 已经拦了（人机验证），立刻停手等 30–60 分钟再续跑，不要循环重试、不要换 GPT；已完成产物会自动跳过。**选择器改版**：手工发若报 `no model picker` / `no menu item /Neon/`（菜单文本变成 `Deeper analysisNeon` 这类粘连形式），加 `--no-model` 重发（`pipe.py` / `verify.py` 会自动回退 `--no-model`；也可自备 `WEB_CHAT_JS` 把 picks 改成 `[/Neon/]`）。
-10. **不用 GPT（ChatGPT 无额度）**：所有「chat」一律走 Gemini——大纲、审计、分镜、verify 全部由 Gemini 回答（`pipe.chat('gpt', …)` 内部自动改走 Gemini，并以 `~~~markdown` 源格式返回、自动去围栏）。**永远不要设 `ALLOW_GPT=1` 或 `NO_GPT=0`**，除非用户明确说 ChatGPT 可以用了。
+10. **不用 GPT（ChatGPT 无额度）**：所有「chat」一律走 Gemini——大纲、审计、分镜、verify 全部由 Gemini 回答（`pipe.chat('gpt', …)` 内部自动改走 Gemini，并以 `~~~markdown` 源格式返回、自动去围栏）。**永远不要设 `ALLOW_GPT=1` 或 `NO_GPT=0`**，除非用户明确说 ChatGPT 可以用了。（铁律 9–10 是作者环境的默认实现；换豆包专家模式 / Claude / 别的 Chat 或 Agent 时见「泛化」一节。）
 
 ## 资产与脚手架
 
@@ -30,7 +30,7 @@ description: 个人复习知识资产 Harness（One Session, One Chat, One Archi
 
 **开工方式**：把 `starter/` 复制到工作目录（`cp -r starter/* <workdir>/`），每个 Session 写一个 `configs/<ID>.json`（字段见 `configs/example.json` 与 `references/pipeline.md`）。`pipe.py` 自动读取 `configs/*.json`、模板在 `templates/`、脚本按路径自定位，不需要改代码。
 
-外部依赖（按需替换）：Python（PyMuPDF、beautifulsoup4）、Node（Playwright 或 puppeteer、Playwright Chromium）、tectonic（LaTeX）、Qoder CLI（`qoderclicn`，弱模型）、专用 Chrome CDP 9222（已登录 chatgpt.com 与 gemini.google.com）与 `web_chat.js` 发送器（`~/.qoder-cn/skills/chat/web_chat.js`，或环境变量 `WEB_CHAT_JS`）。
+外部依赖（都可替换，见下方「泛化」）：Python（PyMuPDF、beautifulsoup4）、Node（Playwright 或 puppeteer、Playwright Chromium）、tectonic（LaTeX）、Qoder CLI（`qoderclicn`，默认本地模型）、专用 Chrome CDP 9222（已登录 chatgpt.com 与 gemini.google.com）与 `web_chat.js` 发送器（`~/.qoder-cn/skills/chat/web_chat.js`，或环境变量 `WEB_CHAT_JS` 换成任意强 Chat 适配器）。
 
 ## 流程 A：归档一条 ChatGPT 对话（chatgpt.com/c/<id>）
 
@@ -87,7 +87,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 4. **生产**：同流程 C 的 3–7（PDF → Web → 二轮审核 → 组装 → 浏览器 QA）。门禁全过才算完成；未过就修，不嘴硬。
 5. **冷启动注意**：`outline.md` 要 ≤ ~1,100 词、`story.md` ≤ ~2,600 词（story 阶段会把 outline 整段发给 Gemini，总 prompt ≤ 17.5K）；不要照抄旧课程的标题/副标题/section 数（都在 `configs/<ID>.json` 与模板占位里）；先把 `templates/` 里旧课程名替换逻辑确认一遍（`pipe.py` 会自动替换 `web_header.md` / `widget_prompt.txt` / `build.py` 的占位串）；如果文本抽取里公式乱码，优先读讲义的渲染图而不是瞎猜。
 
-## 模型与工具路由（静态，改 `routing.json`）
+## 模型与工具路由（静态，改 `routing.json`；下表是默认实现，可换）
 
 | 任务 | 工具 | 调用 |
 |---|---|---|
@@ -97,7 +97,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 | 全部学生可见正文（每一句） | Gemini（Neon / Thinking / Chat） | 由 `pipe.chat()` 发出：`send gemini <prompt> <out> --timeout 10`（页面有 picker 会选 Neon；报 `no model picker` 自动加 `--no-model`）；输入 ≤ ~17.5K 字符，按 section 拆、只发精炼笔记不发 raw |
 | 分块笔记、LaTeX 修复、TikZ 图、文件杂活 | Qoder CLI DeepSeek-Flash | `node q.js ds <prompt-file> [workdir]` |
 | HTML 前端 / 交互 widget | Qoder CLI DeepSeek-Flash（默认；GLM-5.3-Flash 可 `WIDGET_MODEL=glm` 先试） | `node q.js ds <prompt-file> [workdir]`；拆小块、可并行；`WIDGET_MODEL=glm` 时 GLM 超时（默认 900s）自动回退 `q.js ds` |
-| 调度、转发、浏览器测试、部署、终检 | 本地 Agent（Qoder/Claude） | 只做这些，不做重度写作 |
+| 调度、转发、浏览器测试、部署、终检 | 本地 Agent（Qoder/Claude/Codex/…） | 只做这些，不做重度写作 |
 
 - **只用 Gemini**：`pipe.py` / `verify.py` 的 `ALLOW_GPT` 默认 0，ChatGPT 永不被调用；`gpt` 阶段（outline/audit/story/webaudit）自动改走 Gemini，要求 `~~~markdown` 源格式并由 `pipe.py` 去围栏。
 - **Gemini 输入上限 ~20K 字符**：`outline_prompt` / `story_p` 超过 17.5K 会直接报错（压缩 `notes00.md` 到 ~10K 字符、`outline.md` 到 ~1,100 词）；`audit` / `webaudit` 自动按 ≤15.6K 分块逐片发送；`verify.py` 分片 ≤15.6K（连提示词仍 < 17.5K）。
@@ -105,6 +105,15 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 - **长跑分段**：流水线按阶段分次运行（PDF 一段、Web 一段、verify 单独跑），单条后台命令别跑过 1 小时；中途被杀就重跑同一条命令，已有产物自动跳过。
 - Qoder 403 = 配额问题，停那条线；Gemini 普通拒绝/报错 → 重试一次；`no model picker` → 加 `--no-model`。
 - **省访问**：`check` 一次就够；不要为了看状态多开 tab；失败的调用先读日志再重试；同一个文件已存在（`out` 非空）`pipe.chat()` 会跳过不再发——不要无故删掉已成功产物重跑。
+
+## 泛化：换 Agent / 换 Chat / 换本地模型
+
+流水线只认**三个角色**（调度 Agent / 强 Chat / 本地模型），不认厂商；上面的路由表是默认实现。换角色只改配置或写一个薄适配器，完整契约见 `references/pipeline.md` §11：
+
+- **换调度 Agent**：skill 是标准 Agent Skill 目录。Qoder 放 `~/.qoder-cn/skills/review-harness/`，Claude Code 放 `~/.claude/skills/review-harness/`，Codex / Cursor / Cline / Aider / Gemini CLI 等在项目根 `AGENTS.md`（或 rules）里指向 `SKILL.md`。命令都是普通 shell / Python / Node；`hx.js` 只是可选的 ChatGPT 归档工具（官方材料冷启动不需要）。
+- **换强 Chat**（如豆包专家模式、Claude、ChatGPT、任意 API）：`WEB_CHAT_JS` 指向一个适配器，契约 `node <adapter> send <site> <prompt-file> <out-file> --timeout <min> [--title t | --delete] [--no-model]` → 把回复写进 `<out-file>` 并在 stdout 打印含 `SAVED` 的行。适配器可无视 `site`（`gemini` 正文通道 / `gpt` 结构化通道）固定转发；不支持的参数忽略。换模型后按新输入上限调整 `pipe.py` 的 `MAX_PROMPT`（默认 17500）与分片 15600。
+- **换本地模型**：`q.js` 契约 `node q.js <lane> <prompt-file> [workdir]` → stdout 输出答案。环境变量 `QODERCLICN`（CLI 可执行文件）、`QODER_MODEL_DS` / `QODER_MODEL_GLM`（`ds` / `glm` lane 的模型 id，默认 `DeepSeek-Flash` / `GLM-5.3-Flash`；其它名字原样传给 CLI）、`QODER_TIMEOUT`（毫秒）；或用别的 CLI 重写 `q.js`。`WIDGET_MODEL` / `WIDGET_TIMEOUT` 控制 widget。
+- **只有一个模型也能跑**：让它同时当强 Chat 与本地模型（适配器包 CLI/API，`q.js` 指过去），流水线不要求强 Chat 是网页版。
 
 ## 内容与设计规范（必须遵守）
 
@@ -125,7 +134,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 
 ## 资源
 
-- `references/pipeline.md`：逐阶段契约、命令、冷启动流程、坑。
+- `references/pipeline.md`：逐阶段契约、命令、冷启动流程、坑；§11 泛化（换 Agent / Chat / 本地模型的适配器契约）。
 - `references/design-decisions.md`：设计决策归档（为什么是现在这样）。
 - `references/LIVING_DESIGN_PHILOSOPHY.md`：70hub 设计宪法。
 - `assets/work-order-template.md`：Session 工单模板。

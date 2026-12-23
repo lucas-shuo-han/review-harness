@@ -260,8 +260,9 @@ skill/review-harness/
 
 ### 1. 安装与触发
 
-- 把 `skill/review-harness/` 放到用户级 skills 目录（如 `~/.qoder-cn/skills/review-harness`）或项目级 `.qoder/skills/`；
-- 用 `qoderclicn skills list` 确认它在列表里；重启会话或 `/skills reload`；
+- **Qoder**：把 `skill/review-harness/` 放到 `~/.qoder-cn/skills/review-harness`（或项目级 `.qoder/skills/`），用 `qoderclicn skills list` 确认它在列表里；重启会话或 `/skills reload`；
+- **Claude Code**：放到 `~/.claude/skills/review-harness/`（同一套 `SKILL.md` 格式）；
+- **Codex / Cursor / Cline / Aider / Gemini CLI 等**：在项目根 `AGENTS.md`（或对应 rules）里写明「做复习资料 / Session 前先读 `skill/review-harness/SKILL.md`」，能跑 Python / Node 脚本、看截图即可（详见本章第 7 节「泛化」）；
 - 以后直接说人话就会触发：
   - 「开一个 CS61C 的复习 session」
   - 「把这个 ChatGPT 对话归档一下：https://chatgpt.com/c/...」
@@ -339,6 +340,8 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 | 前端 HTML / 交互 widget | Qoder CLI DeepSeek-Flash（默认，`node q.js ds`），拆小块并行；想先试 GLM-5.3-Flash 就 `WIDGET_MODEL=glm`，太慢/超时（900s）自动回退 DS |
 | 确定性任务 | 脚本（`hx.js` / `pipe.py` / `verify.py` / `deploy_build.py` / `check_page.cjs`） |
 
+> 表里是默认实现，不是硬绑定：`q.js` 的模型可用 `QODER_MODEL_DS` / `QODER_MODEL_GLM` 改，强 Chat 可用 `WEB_CHAT_JS` 换成豆包专家模式 / Claude / 任意 API，调度 Agent 换成 Claude Code / Codex 等也照样跑——见本章第 7 节「泛化」。
+
 **省访问的几个习惯**（网页版会限流）：
 
 - `web_chat.js check` 整个任务最多做一次；别反复轮询登录状态；
@@ -391,6 +394,45 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 - **闭环没闭上**（verify FAIL 要人接手、widget 不在审计里、QA 不点控件）→ 补了 `run_all.py`（verify 失败自动修→重审→组装→QA，最多 2 轮）、`webaudit`/`verify web` 纳入 widget 渲染文本/控件/规格（`wtext.cjs`）、`check_page.cjs` 增加 `widgets_smoke`（拉 range、点按钮不许报错且应重渲染）。
 
 完整记录（每轮做了什么、卡在哪、改了什么）见 `docs/TESTING.md`。
+
+### 7. 泛化：换 Agent、换 Chat、换本地模型
+
+流水线只认**三个角色**，不认厂商。默认配置是作者的环境，但换掉任何一个都只改配置或换一个薄适配器，不动 skill 和流水线逻辑：
+
+| 角色 | 干什么 | 默认实现 | 可以换成 |
+|---|---|---|---|
+| 调度 Agent | 读 skill、跑脚本、看日志与截图、修版式 | Qoder | Claude Code、Codex CLI、Cursor、Cline、Aider、Gemini CLI…… |
+| 强 Chat | 所有要发表的句子 + 结构化阶段（outline / audit / story / webaudit / verify） | Gemini 网页版 + `web_chat.js` | 豆包专家模式、Claude、ChatGPT、Kimi、DeepSeek 网页版，或任意 API |
+| 本地模型 | TikZ 图、交互 widget、杂活 | Qoder CLI + `q.js`（DeepSeek-Flash / GLM） | 任何 CLI 模型，写个 10 行 wrapper |
+
+**换强 Chat（以豆包专家模式为例）**：`WEB_CHAT_JS` 指向你的适配器即可。适配器只要做到——把 `<prompt-file>` 发给模型，把回复写进 `<out-file>`，stdout 打印一行含 `SAVED`：
+
+```
+node <adapter> send <site> <prompt-file> <out-file> --timeout <min> [--title t | --delete] [--no-model]
+```
+
+- `<site>`：`gemini` = 正文/审计通道，`gpt` = 结构化 Markdown 通道（outline / audit / story / webaudit / verify）。默认 `ALLOW_GPT=0` 时管道把两者都路由到 `gemini` 并要求 `~~~markdown` 围栏（自动剥）；适配器**可以无视 site** 固定转发给豆包专家模式，也可以按 site 路由给两个不同模型。
+- `--delete` / `--title` / `--no-model` 不支持的参数忽略即可；退出码非 0 或没写文件 = 失败（管道会重试或报错）。
+- 模型输入上限不同就调 `pipe.py` 顶部的 `MAX_PROMPT`（默认 17500）与 `split_chunks(..., 15600)`，`verify.py` 分片也是 15600；上限更大可以不动。
+- 最小骨架：
+
+```js
+// my_chat_adapter.js — WEB_CHAT_JS=/abs/path/my_chat_adapter.js python pipe.py CS170-GRAPH outline
+const fs = require('fs');
+const [, , cmd, site, promptFile, outFile] = process.argv;
+const prompt = fs.readFileSync(promptFile, 'utf8');
+(async () => {
+  const reply = await callYourModel(prompt, site);   // 豆包 API，或 Playwright 打开豆包网页选「专家」模式取回答
+  fs.writeFileSync(outFile, reply, 'utf8');
+  console.log('SAVED ' + outFile);
+})();
+```
+
+**换本地模型**：`node q.js <lane> <prompt-file> [workdir]` → stdout 输出答案。`ds` / `glm` 两条 lane 分别取 `QODER_MODEL_DS` / `QODER_MODEL_GLM`（默认 `DeepSeek-Flash` / `GLM-5.3-Flash`），别的名字原样当模型 id 传给 CLI；`QODERCLICN` 指定 CLI 可执行文件，`QODER_TIMEOUT`（毫秒）设超时。换 CLI（Claude Code / Codex / Gemini CLI / Ollama）就把 `q.js` 这 10 行 wrapper 重写一下；`WIDGET_MODEL` / `WIDGET_TIMEOUT` 控制 widget。
+
+**换调度 Agent**：skill 里全是普通 shell / Python / Node 命令，不依赖 Qoder 专有能力；`hx.js`（ChatGPT 会话分发/归档）是可选的，官方材料冷启动不需要它。
+
+完整契约（`site`、`SAVED`、格式约定、边界）见 `skill/review-harness/references/pipeline.md` §11。
 
 ---
 

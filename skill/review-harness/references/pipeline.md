@@ -13,16 +13,16 @@
 
 > 若沿用桌面上原有的个人 `review-harness/` 项目：它的配置在 `pipe.py` 的 `CFG` 字典、审核在 `verify.py` 的 `SRC` 表、组装在 `deploy_build.py` 的 `P` 列表。**新项目请用 starter 的 configs 方式**。
 
-环境变量（可选）：`WEB_CHAT_JS`（web_chat.js 路径，默认 `~/.qoder-cn/skills/chat/web_chat.js` → `~/.claude/...` → `~/.Codex/...`）、`TECTONIC`（默认 `D:/miniconda/Library/bin/tectonic.exe` 若存在，否则 `tectonic`）、`TECTONIC_CACHE_DIR`、`SITE=gemini`、`TAG`、`QODERCLICN`、`QODER_TIMEOUT`（毫秒，单次 Qoder CLI 超时）、`WIDGET_MODEL`（默认 `ds`，直接用 DeepSeek-Flash 生 widget；设 `glm` 先试 GLM-5.3-Flash）、`WIDGET_TIMEOUT`（秒，GLM widget 超时，默认 900）、`MAX_PROMPT` 固定 17500。**只用 Gemini**：`ALLOW_GPT` 默认 0，`pipe.py` / `verify.py` 不会调用 ChatGPT；`gpt` 阶段自动改走 Gemini（fenced Markdown，自动去围栏）。只有用户明确说 ChatGPT 可用时才设 `ALLOW_GPT=1`。
+环境变量（可选）：`WEB_CHAT_JS`（强 Chat 发送适配器路径，默认 `~/.qoder-cn/skills/chat/web_chat.js` → `~/.claude/...` → `~/.Codex/...`；换 Chat 见 §11）、`TECTONIC`（默认 `D:/miniconda/Library/bin/tectonic.exe` 若存在，否则 `tectonic`）、`TECTONIC_CACHE_DIR`、`SITE=gemini`、`TAG`、`QODERCLICN`（本地模型 CLI 可执行文件，默认 `~/.qoder-cn/bin/qoderclicn/qoderclicn.exe`）、`QODER_MODEL_DS` / `QODER_MODEL_GLM`（`ds` / `glm` lane 的模型 id，默认 `DeepSeek-Flash` / `GLM-5.3-Flash`；其它 lane 名原样传给 CLI）、`QODER_TIMEOUT`（毫秒，单次本地模型超时，默认 30 分钟）、`WIDGET_MODEL`（默认 `ds`，直接用 DeepSeek-Flash 生 widget；设 `glm` 先试 GLM-5.3-Flash）、`WIDGET_TIMEOUT`（秒，GLM widget 超时，默认 900）、`MAX_PROMPT` 固定 17500。**默认只用 Gemini**：`ALLOW_GPT` 默认 0，`pipe.py` / `verify.py` 不会调用 ChatGPT；`gpt` 阶段自动改走 Gemini（fenced Markdown，自动去围栏）。只有用户明确说 ChatGPT 可用时才设 `ALLOW_GPT=1`。
 
 ---
 
 ## 0. 准备（一次）
 
 - 专用 Chrome 以 `--remote-debugging-port=9222` 运行并已登录 chatgpt.com 与 gemini.google.com（`web_chat.js`、`hx.js`、`fetch_chat_json.cjs` 都连它）。
-- `web_chat.js` 发送器（`~/.qoder-cn/skills/chat/web_chat.js`）支持：`check [gpt|gemini]`、`send <gpt|gemini> <prompt> <out> [--timeout N] [--no-model] [--title t] [--delete]`。
+- `web_chat.js` 发送器（`~/.qoder-cn/skills/chat/web_chat.js`，可用 `WEB_CHAT_JS` 换成任意适配器）支持：`check [gpt|gemini]`、`send <gpt|gemini> <prompt> <out> [--timeout N] [--no-model] [--title t] [--delete]`。这是**默认的强 Chat 适配器**（Gemini 网页版）——换豆包专家模式 / Claude / API 只需换 `WEB_CHAT_JS`（契约见 §11）。
 - **省访问规则**：`check` 整个任务最多做一次（只查要用的站）；`out` 已有内容时 `pipe.chat()` 会跳过不重发；Gemini 若报 `no model picker` / `no menu item` / `no effort slider` 就加 `--no-model` 重发（`pipe.chat()` 自动回退）；Gemini 输入上限 ~20K 字符 → `pipe.py` 对超过 17.5K 的 outline/story prompt 直接报错，对 audit/webaudit 按 ≤15.6K 自动分块（连提示词仍 < 17.5K 硬上限），`verify.py` 分片 ≤15.6K；日志出现 `google.com/sorry` 即被 Google 限流/人机验证，停手等 30–60 分钟再续跑（`pipe.chat()` 会直接抛限流错，不会盲目重试）。
-- Python：PyMuPDF（`fitz`）、beautifulsoup4；Node：Playwright 或 puppeteer + 一个 Chromium 可执行文件（给 `check_page.cjs` 的 `CHROME_EXE`）；tectonic；Qoder CLI（`qoderclicn`，`q.js` 用 `-p -m DeepSeek-Flash|GLM-5.3-Flash --no-session-persistence --permission-mode bypass_permissions -w <wd>`，超时 30 分钟）。
+- Python：PyMuPDF（`fitz`）、beautifulsoup4；Node：Playwright 或 puppeteer + 一个 Chromium 可执行文件（给 `check_page.cjs` 的 `CHROME_EXE`）；tectonic；Qoder CLI（`qoderclicn`，`q.js` 用 `-p -m DeepSeek-Flash|GLM-5.3-Flash --no-session-persistence --permission-mode bypass_permissions -w <wd>`，超时 30 分钟）。Qoder CLI 是**默认的本地模型实现**：`QODERCLICN` / `QODER_MODEL_DS` / `QODER_MODEL_GLM` 可换模型，或把 `q.js` 重写成任意 CLI 的 wrapper（见 §11）。
 
 ## 1. 归档（hx.js；有教学对话时）
 
@@ -194,3 +194,73 @@ curl -s -o /dev/null -w "%{http_code} live\n" https://www.ocf.berkeley.edu/~<use
 - **每次给数字都说明假设**。
 - **不要把「教材生产进度」当学习进度**；不要无限抛光，达到停止条件就停。
 - **Windows/Git Bash**：Python 用 `C:/...`、`D:/...` 路径（不认 `/d/...`）；带空格/中文/长命令建议后台跑；JSON 里的正则经 shell heredoc 易被转义破坏——写成脚本文件再运行。
+
+## 11. 泛化：换调度 Agent / 换强 Chat / 换本地模型
+
+流水线只认三个**角色**，不认厂商；默认实现只是作者的环境。换角色只改配置或写一个薄适配器，不改 `pipe.py` / `verify.py` 的逻辑。
+
+| 角色 | 负责 | 默认实现 | 可换成 |
+|---|---|---|---|
+| 调度 Agent | 读 skill、跑脚本、看日志与截图、修版式、决定何时停 | Qoder（`qoderclicn`） | Claude Code、Codex CLI、Cursor、Cline、Aider、Gemini CLI……任何能读文件、跑命令、看截图的 agent |
+| 强 Chat | 所有要发表的句子 + 结构化阶段（outline / audit / story / webaudit / verify） | Gemini 网页版（`web_chat.js`，CDP 9222） | 豆包专家模式、Claude、ChatGPT、Kimi、DeepSeek 网页版，或任意 API |
+| 本地模型 | TikZ 图（`figs`）、交互 widget（`widgets`）、杂活 | Qoder CLI 的 DeepSeek-Flash（`ds`）/ GLM-5.3-Flash（`glm`） | 任何 CLI 模型（Claude Code、Codex、Gemini CLI、Ollama……） |
+
+### 11.1 换强 Chat：`WEB_CHAT_JS` 适配器契约
+
+`pipe.chat(site, prompt, out, title)` 对每个 chat 阶段的调用都是：
+
+```
+node <WEB_CHAT_JS> send <site> <prompt-file> <out-file> --timeout <minutes> [--title <t> | --delete] [--no-model]
+```
+
+| 项 | 约定 |
+|---|---|
+| 输入 | `<prompt-file>`（UTF-8 文本，可能以 `.gem.md` / `.pad.md` 结尾，都是普通 prompt 文件）；`<site>` 是通道名：`gemini` = 正文/审计通道，`gpt` = 结构化 Markdown 通道（outline / audit / story / webaudit / verify） |
+| 输出 | 把模型回复写进 `<out-file>`（UTF-8），stdout 打印一行含 `SAVED` 即成功 |
+| 失败 | 退出码非 0 或没写 `<out-file>` = 该次失败（`pipe.chat()` 会按次数重试，重试用尽抛 `RuntimeError`） |
+| 可选参数 | `--delete`（用完删会话）、`--title <t>`（会话命名）、`--no-model`（用页面默认模型）、`--timeout <minutes>`（建议超时）——不支持的直接忽略 |
+| site 语义 | 适配器**可以无视 site** 固定转发给同一个模型（如豆包专家模式）；也可以按 site 路由给两个模型。`ALLOW_GPT=0`（默认）时 `pipe` 会把 `gpt` 也路由到 `gemini`，并在 prompt 末尾要求 `~~~markdown` 围栏，落盘前 `unfence()` 自动剥掉——`unfence()` 只在发现围栏时才剥，所以不遵守 fenced 输出的模型也没问题 |
+| 输出格式契约 | 这些写在 prompt 里，与厂商无关：outline 要 `## <L>1. Title`；audit/verify 要 `### A1.` 条目、无错时精确写 `NO ERRORS`；fix 要 `OLD: …` / `NEW: …` 对；sections 用 ` ```latex ` 代码块。任何听话的模型都能遵守 |
+
+最小适配器骨架（任意 API / 网页自动化都适用；豆包专家模式 = 用你的方式把 prompt 发到专家模式再把回答写回文件）：
+
+```js
+// my_chat_adapter.js — WEB_CHAT_JS=/abs/path/my_chat_adapter.js python pipe.py <ID> outline
+const fs = require('fs');
+const [, , cmd, site, promptFile, outFile] = process.argv;  // --timeout/--delete/--title/--no-model 可忽略
+const prompt = fs.readFileSync(promptFile, 'utf8');
+(async () => {
+  const reply = await callYourModel(prompt, site);   // 豆包 API / Playwright 打开豆包网页选「专家」模式取回答 / 任意模型
+  fs.writeFileSync(outFile, reply, 'utf8');
+  console.log('SAVED ' + outFile);
+})();
+```
+
+- **Gemini 专用逻辑**：`clean_reply()`（去 `Show code` / `Gemini said`）、`google.com/sorry` 限流识别、picker 失败自动加 `--no-model` 都是给默认 Gemini 适配器留的；你的适配器遇到验证码/限流/登录失效就退出非 0 并在 stderr 说明（`pipe.chat()` 会记录日志并重试）。
+- **输入上限随模型改**：`MAX_PROMPT = 17500`、`split_chunks(..., 15600)`（`pipe.py`）与 `verify.py` 里的 `15600` 是按 Gemini 网页版 ~20K 字符上限设的；新模型上限更小就调小，更大可不动。`notes00.md ≤ ~10K 字符`、`outline ≤ ~1,100 词`、`story ≤ ~2,600 词` 是篇幅约定，不用改。
+- **单模型也能跑**：只有一个模型时，让它同时当强 Chat（适配器直接包它的 CLI/API）和本地模型（`q.js` 指过去），流水线不要求强 Chat 一定是网页版。
+- 若 `ALLOW_GPT=1` 且 `site == 'gpt'` 带 `--title`，默认实现会保留会话并用 `dump.js` 抓回全文——用别的适配器时保持 `ALLOW_GPT=0` 即可走通用的 `gemini` 通道。
+
+### 11.2 换本地模型：`q.js` 契约
+
+```
+node q.js <lane> <prompt-file> [workdir]      # stdout 输出模型答案
+```
+
+- 默认 lane：`ds` → `QODER_MODEL_DS`（默认 `DeepSeek-Flash`），`glm` → `QODER_MODEL_GLM`（默认 `GLM-5.3-Flash`）；**其它名字原样作为模型 id 传给 CLI**（`{ds,glm}[m] || m`）。
+- `QODERCLICN` 指定 CLI 可执行文件（默认 `~/.qoder-cn/bin/qoderclicn/qoderclicn.exe`）；`QODER_TIMEOUT`（毫秒，默认 1800000）在 `q.js` 里作为子进程超时。
+- `pipe.qoder()` 看退出码：0 = 成功（stdout 即答案），非 0 重试（默认 2 次），日志含 `403` 直接抛 `Qoder quota (403)`。
+- 换别的 CLI 就重写 `q.js` 这 10 行 wrapper（保持命令行契约即可），例如 Claude Code `-p`、Codex `exec`、Gemini CLI `-p`、Ollama。`WIDGET_MODEL=ds|glm|<模型 id>`、`WIDGET_TIMEOUT`（秒，GLM 超时回退 `ds`）控制 widget 用哪条 lane。
+
+### 11.3 换调度 Agent
+
+Skill 是标准 Agent Skill 目录（`SKILL.md` + `references/` + `assets/` + `scripts/`）；所有命令都是普通 shell / Python / Node。
+
+| Agent | 安装 / 引用方式 |
+|---|---|
+| Qoder | 复制到 `~/.qoder-cn/skills/review-harness/`（`qoderclicn skills list` 可见） |
+| Claude Code | 复制到 `~/.claude/skills/review-harness/`（同一套 `SKILL.md` 格式） |
+| Codex / Cursor / Cline / Aider / Gemini CLI 等 | 在项目根 `AGENTS.md`（或对应 rules 文件）写明「做复习资料 / Session 前先读 `skill/review-harness/SKILL.md`」，并按需替换 `q.js` 里的 CLI 调用 |
+
+- `hx.js`（ChatGPT 会话分发/归档）是可选工具：官方材料冷启动（流程 D）或换用别的聊天工具时不需要它。
+- 各 agent 都按同一套「铁律」工作：Chat Thinks, Agent Executes；发布前必须 `verify` 全部 `NO ERRORS` + `check_page` 全项 PASS；不用 `/sorry` 硬刚限流。

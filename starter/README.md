@@ -36,6 +36,9 @@ python run_all.py <ID> all        # or: pdf | web   [--max-rounds 2] [--no-deplo
 
 Notes:
 
+- **Pluggable roles** (full contract: `skill/review-harness/references/pipeline.md` §11): the pipeline only depends on three roles — a *strong chat* (default Gemini web via `WEB_CHAT_JS`), a *local model* (default Qoder CLI via `q.js`), and a *coding agent* (any agent that can run these scripts, e.g. Qoder, Claude Code, Codex, Cursor…). `hx.js` is optional (only for dispatching/archiving ChatGPT sessions).
+- **Chat adapter**: `WEB_CHAT_JS` = any script implementing `node <adapter> send <site> <prompt-file> <out-file> --timeout <min> [--title t | --delete] [--no-model]` that writes the reply to `<out-file>` and prints a line containing `SAVED`. Swap in 豆包专家模式 / Claude / any API without touching `pipe.py`; ignore `site` or route on it (`gemini` = prose/audit lane, `gpt` = structured-Markdown lane). Prompt-size limits (`MAX_PROMPT`, chunk 15600) are tuned for Gemini's ~20K input cap — adjust for other models.
+- **Local model**: `node q.js <lane> <prompt-file> [workdir]` prints the answer to stdout. Lanes `ds` → `QODER_MODEL_DS` (default `DeepSeek-Flash`), `glm` → `QODER_MODEL_GLM` (default `GLM-5.3-Flash`); any other lane name is passed through as a model id. `QODERCLICN` overrides the CLI binary, `QODER_TIMEOUT` (ms) the timeout — rewrite `q.js` as a tiny wrapper for any other CLI.
 - `notes0?.md` (up to 10 chunks, keep the digest compact: <= ~10K chars) are merged into `work/<ID>/notes_all.md` by `pipe.py outline`.
 - **Gemini only**: `pipe.py` / `verify.py` never call ChatGPT (`ALLOW_GPT` defaults to 0); `gpt`-stage prompts (outline/audit/story/webaudit) are sent to Gemini as fenced Markdown and unfenced automatically.
 - Gemini input limit ~20K chars: outline/story prompts are capped at 17.5K (the script raises if exceeded), audit/webaudit are auto-chunked at <=15.6K, verify chunks at <=15.6K (full prompt stays under 17.5K).
@@ -50,4 +53,4 @@ Notes:
 - Run long pipelines stage by stage (PDF, verify, Web) rather than one giant background command; a killed run resumes cleanly because finished outputs are skipped.
 - `story.md` over ~2,800 words triggers a warning (it is embedded in every webtext prompt; keep it under ~2,600).
 
-Requires: Python 3 with PyMuPDF + BeautifulSoup; Node + Playwright/puppeteer + a Chromium executable (`CHROME_EXE`, `PLAYWRIGHT_PATH` override the defaults); tectonic (`TECTONIC`, `TECTONIC_CACHE_DIR`); a dedicated Chrome on CDP 9222 signed in to gemini.google.com (and chatgpt.com for `hx.js` dispatch/archive) plus `web_chat.js` (`WEB_CHAT_JS`); Qoder CLI (`QODERCLICN`) for `q.js`.
+Requires (defaults; each is replaceable): Python 3 with PyMuPDF + BeautifulSoup; Node + Playwright/puppeteer + a Chromium executable (`CHROME_EXE`, `PLAYWRIGHT_PATH` override the defaults); tectonic (`TECTONIC`, `TECTONIC_CACHE_DIR`); a chat adapter on `WEB_CHAT_JS` (default: a dedicated Chrome on CDP 9222 signed in to gemini.google.com with `web_chat.js`, plus chatgpt.com for the optional `hx.js` dispatch/archive); a local-model CLI behind `q.js` (default: Qoder CLI, `QODERCLICN`).

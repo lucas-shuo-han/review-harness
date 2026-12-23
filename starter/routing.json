@@ -1,5 +1,6 @@
 {
   "_note": "Static routing V1. One task -> one tool. No dynamic scheduler.",
+  "_pluggable": "Roles, not vendors: swap WEB_CHAT_JS for another chat adapter (Doubao expert mode / Claude / API), QODERCLICN + QODER_MODEL_DS/GLM or a rewritten q.js for another local model, and drive the scripts from any coding agent. Contract: skill/review-harness/references/pipeline.md section 11.",
   "frontend_html_pieces": "Qoder CLI DeepSeek-Flash (node q.js ds <prompt-file>) by default; set WIDGET_MODEL=glm to try GLM-5.3-Flash first (slow; auto-falls back to ds after WIDGET_TIMEOUT)",
   "backend_dirty_work": "Qoder CLI DeepSeek-Flash (node q.js ds <prompt-file>): chunk extraction, LaTeX fixes, file wrangling, scripts",
   "heavy_text": "Gemini (Neon, Thinking, Chat mode): writes every line of final published text AND answers the outline / storyboard / audit stages (fenced Markdown). ChatGPT is not used; ALLOW_GPT defaults to 0.",

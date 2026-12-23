@@ -1,8 +1,11 @@
 """Session pipeline. python pipe.py <ID> <stage> [...stages]
 PDF stages: outline sections figs assemble audit fix
 Web stages: story webtext widgets build webaudit webfix
-Gemini writes every published sentence AND answers the structure/audit stages (as fenced Markdown); Qoder DS = figures, Qoder GLM = widgets.
-ChatGPT is never called unless ALLOW_GPT=1 is set explicitly."""
+The strong chat model writes every published sentence AND answers the structure/audit stages (fenced Markdown);
+the local model draws figures (DeepSeek) and widgets (DeepSeek by default, GLM optional).
+Pluggable: WEB_CHAT_JS = any adapter implementing `send <site> <prompt-file> <out-file> --timeout N [--title t | --delete] [--no-model]`
+(prints SAVED + writes the reply to <out-file>); q.js = any CLI wrapper printing the model's answer to stdout.
+Default backend is Gemini web for the chat (ChatGPT is never called unless ALLOW_GPT=1 is set explicitly)."""
 import os
 import json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
