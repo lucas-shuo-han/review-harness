@@ -1,0 +1,7 @@
+Work in the current folder. Read widgets/W4.spec.md (a build spec for one interactive widget of a %%COURSE%% learning page).
+Write widgets/W4.html: ONE self-contained HTML fragment (no <html>/<head>/<body>): a root <div id="w4" class="widget"> containing a scoped <style> (all selectors prefixed #w4) and a <script> (plain JS in an IIFE, no external libraries, no fetch). Draw with inline SVG. Max width 720px, height <= 360px, responsive down to 360px wide.
+Style: font-family "Times New Roman", Times, serif; text 15px; colors only black/greys plus ONE accent #1f4e79; thin 1px #ccc borders; no shadows, gradients or emoji. Labels with math may use plain italic text (MathJax is on the page but your SVG text is not typeset).
+Compute every formula exactly as the spec says. Initial state as in spec.
+Then write widgets/W4.test.html = minimal page that includes the fragment, and verify with node + playwright (require(process.env.PLAYWRIGHT_PATH || 'playwright'); chromium.launch(Object.assign({headless:true}, process.env.CHROME_EXE ? {executablePath: process.env.CHROME_EXE} : {}))) that it loads with no console errors and the controls change the drawing; save a screenshot widgets/W4.png. Fix until clean. Report briefly.
+Keep visible text minimal (labels, values, at most one short instruction line); no label may overlap another at 720px or 360px.
+Root padding 8px 12px and 1px #ccc border, box-sizing border-box. Code text uses Consolas, monospace. No horizontal overflow at 343px wide.

@@ -1,0 +1,11 @@
+{
+  "_note": "Static routing V1. One task -> one tool. No dynamic scheduler.",
+  "frontend_html_pieces": "Qoder CLI GLM-5.3-Flash (node q.js glm <prompt-file>); split pages into small pieces",
+  "backend_dirty_work": "Qoder CLI DeepSeek-Flash (node q.js ds <prompt-file>): chunk extraction, LaTeX fixes, file wrangling, scripts",
+  "heavy_text": "Gemini (Neon, Thinking, Chat mode): writes every line of final published text AND answers the outline / storyboard / audit stages (fenced Markdown). ChatGPT is not used; ALLOW_GPT defaults to 0.",
+  "gemini_limit": "Gemini refuses inputs over ~20K chars: outline/story prompts are capped at 17.5K (keep notes00.md <= ~10K chars, outline.md <= ~1,100 words); audit/webaudit are auto-chunked at <=13K; verify chunks at <=12K.",
+  "archive_dispatch": "script: node hx.js",
+  "compile": "script: tectonic",
+  "agent": "dispatch, relay, schedule, final look; no heavy writing",
+  "verify": "python verify.py (Gemini, NO ERRORS gate)"
+}

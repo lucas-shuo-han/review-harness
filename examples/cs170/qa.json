@@ -1,0 +1,121 @@
+{
+ "checks": {
+  "typography": {
+   "ok": true,
+   "msg": "body \"Times New Roman\", Times, serif 19px"
+  },
+  "mathjax": {
+   "ok": true,
+   "msg": "mjx=361 display=5 raw$=0"
+  },
+  "structure": {
+   "ok": true,
+   "msg": "beats=45 h2s=7 text=22608 chars"
+  },
+  "overflow_desktop": {
+   "ok": true,
+   "msg": "overflow=0px"
+  },
+  "question_first_initial": {
+   "ok": true,
+   "msg": "0/7 answers revealed before scrolling"
+  },
+  "question_first_reveal": {
+   "ok": true,
+   "msg": "7/7 shown after scroll"
+  },
+  "reveal_progress": {
+   "ok": true,
+   "msg": "121/121 revealed"
+  },
+  "overflow_mobile": {
+   "ok": true,
+   "msg": "overflow=0px"
+  },
+  "js_errors": {
+   "ok": true,
+   "msg": "none"
+  },
+  "placeholders": {
+   "ok": true,
+   "msg": "none"
+  },
+  "pdf": {
+   "ok": true,
+   "msg": "101 KB, header ok"
+  }
+ },
+ "pass": true,
+ "consoleErrors": [],
+ "pageErrors": [],
+ "badResponses": [],
+ "metrics": {
+  "desktop": {
+   "title": "CS170 Final Review — Graphs",
+   "lang": "en",
+   "bodyFont": "\"Times New Roman\", Times, serif",
+   "bodySize": "19px",
+   "h1Font": "\"Times New Roman\", Times, serif",
+   "h1Size": "46px",
+   "beats": 45,
+   "h2s": [
+    "Foundations: Exam Rules, Representations & Traversal",
+    "Directed DFS, DAGs, SCCs & 2-SAT",
+    "Structural Traversal: Tree Hooks, Articulation & Separators",
+    "Weighted Shortest Paths: Dijkstra & Bellman-Ford",
+    "Coupled Constraints: Product-Graph Reductions",
+    "Minimum Spanning Trees: Cut Property, Kruskal & Prim",
+    "Parallel Cuts: Boruvka & Master Comparison"
+   ],
+   "ansTotal": 7,
+   "ansShown": 0,
+   "ansVisible": 7,
+   "ansInnerOn": 0,
+   "promptTotal": 7,
+   "promptVisible": 0,
+   "inelTotal": 121,
+   "inelOn": 5,
+   "mjx": 361,
+   "mjxDisplay": 5,
+   "widgets": 8,
+   "tables": 8,
+   "textLen": 22608,
+   "scrollH": 25275,
+   "overflowDesktop": 0,
+   "links": [
+    "cs170-graphs.pdf",
+    "./",
+    "#S1",
+    "#S2",
+    "#S3",
+    "#S4",
+    "#S5",
+    "#S6",
+    "#S7"
+   ],
+   "hasToc": true,
+   "hasPdfLink": true
+  },
+  "afterScroll": {
+   "ansTotal": 7,
+   "ansShown": 7,
+   "ansInnerOn": 7,
+   "inelTotal": 121,
+   "inelOn": 121,
+   "scrollY": 24375
+  },
+  "mobile": {
+   "overflow": 0,
+   "bodyFont": "\"Times New Roman\", Times, serif",
+   "bodySize": "18px",
+   "mjx": 361,
+   "wide": [
+    "svg.[object SVGAnimatedString]",
+    "g.[object SVGAnimatedString]",
+    "g.[object SVGAnimatedString]",
+    "TABLE.",
+    "THEAD."
+   ]
+  }
+ }
+}

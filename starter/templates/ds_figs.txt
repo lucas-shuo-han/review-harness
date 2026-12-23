@@ -1,0 +1,5 @@
+Task (work in the current folder). Read diagrams.md (six diagram specs D1..D6) and tex/preamble.tex (the LaTeX preamble we use: two-column, 10pt).
+For each Dk write tex/figs/Dk.tex containing ONLY a tikzpicture (no figure environment, no document), black and white, fits one column (width <= 8.3cm, height <= 4cm), font \footnotesize. Use pgfplots only if preamble loads it; otherwise plain TikZ with \draw plot.
+Then write tex/figtest.tex = preamble + \begin{document} + each figure \input in a \begin{center}..\end{center} + \end{document}, and compile it with:
+  TECTONIC_CACHE_DIR='D:\tectonic_cache' TMP='D:\Temp' TEMP='D:\Temp' /d/miniconda/Library/bin/tectonic tex/figtest.tex
+(run with bash). Fix errors until it compiles with no errors. Do not change preamble.tex. Report: files written, compile status.

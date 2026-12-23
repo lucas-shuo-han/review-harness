@@ -1,0 +1,73 @@
+# 测试记录：泛化测试与踩坑返修
+
+> 这套 skill 不是纸上设计出来的。我们用「只见过 skill 的新会话」真做了一次 CS170，把踩到的每个坑都修回了 `skill/` 与 `starter/`。目的不是产出 CS170 资料，而是让 skill 更能打。
+
+## 怎么测的
+
+- **被测试者**：一个隔离配置的 Qoder CLI 会话（独立 `--config-dir` + 假 HOME，只暴露内置能力与 `review-harness` skill），空工作区，从零开始。
+- **用户输入**：预先由 Gemini 网页版模拟生成（不泄露实现细节，只指向 skill 与 `starter/`）。
+- **素材**：CS170（UC Berkeley, Fall 2026）官方材料：lectures / discussions / homeworks + solutions / policies。
+- **约束**：全程只用 Gemini（ChatGPT 无额度）；不发布上线、不 push；不改个人原有工程（测试前后 md5 校验）。
+
+## trial-1a —— 旧版 skill（GPT 大纲 + 审核），中止
+
+- 流程：读官方材料写笔记 → **ChatGPT** 出 outline（539 s，42K 输入）→ Gemini 写 6 节 → DeepSeek 画 6 张 TikZ → tectonic 编译 4 页 → 审计阶段 ChatGPT 页面报错（`Target page, context or browser has been closed`），重试时确认 **ChatGPT 额度已耗尽**，用户叫停。
+- 教训：
+  1. ChatGPT 没额度 → 全流程改为 **Gemini-only**（大纲 / 审计 / 分镜 / verify 全由 Gemini 用 fenced Markdown 回答）。
+  2. 旧 outline prompt 假设输入是教学对话笔记；冷启动输入是官方材料 digest，措辞要通吃两者。
+  3. 假 HOME 下 tectonic 找不到默认配置 → `compile_tex` 支持 `TECTONIC` / `TECTONIC_CACHE_DIR`，默认找 `D:/tectonic_cache`。
+
+## trial-1b —— 新版 skill（Gemini-only + starter 配置驱动）
+
+| 时间 | 事件 | 结果 |
+|---|---|---|
+| 15:46 | 拷贝 starter → 工作区；`extract_pdf.py` 抽 81 个 PDF 成逐页文本；渲染讲义的图片 | ✅ |
+| 15:50 | 写 `notes_full.md` (38K)、`notes00.md` (12.4K)、`configs/CS170-GRAPH.json` | ✅ |
+| 15:51 | outline 第 1 次：`no menu item /Neon/`，Gemini 菜单文本已粘连成 `Deeper analysisNeon`，旧的 `\bNeon\b` 失效 | ❌ → 改用本地 `web_chat.js` 副本（`picks: [/Neon/]`，`WEB_CHAT_JS` 指向它） |
+| 16:07 | outline.md（Gemini，100 s，10.6 KB，G1–G7 + Diagram plan D1–D4 + Coverage gaps） | ✅ |
+| 16:14–16:22 | sections 7 节（Gemini Neon，40–70 s/节）+ D1–D4 TikZ（DeepSeek） | ✅ |
+| 16:23 | assemble → `S01.pdf` 4 页；agent 看 PNG 修版式（表、overfull） | ✅ |
+| 16:25–16:30 | audit（Gemini 自动分 2 块）：抓到 7 处真错（centroid 唯一性措辞、有向图源/汇、Road Trip best-response 数值、product graph 边数、Bellman-Ford「任意权」×2 等）；`fix` 应用 7/7 | ✅ |
+| 16:33 | `verify.py pdf`：chunk0 `NO ERRORS`；另一片抓到 G5.2 上界表述偏松 → agent 收紧那句 LaTeX、删旧 chunk 产物重跑 → **GATE PASS**（3 片，含 1 次拒答自动重试） | ✅ |
+| 16:48 | story（Gemini，93 s；20 KB / ~3,100 词，**超出 ~1,400 词目标**，但后续 prompt 仍 < 17.5K） | ⚠️ |
+| 16:53–17:00 | webtext 7 节（Gemini，共 26 KB） | ✅ |
+| 17:00–17:47 | widgets：GLM-5.3-Flash ~14 分钟/条、20 分钟无输出 → agent 回退 DeepSeek-Flash 产出 W1–W4（含 png） | ⚠️ → ✅ |
+| 17:45 | 主后台命令到 2 小时被系统超时杀掉（W4 刚落盘）；工作区留下残留 `.lock-gemini` | ❌ |
+| 17:50–17:54 | 续跑：build → `page.html` 89 KB（7 节、4 widget 填满）→ webaudit 第 1 块被 Google 拦进 `google.com/sorry`（3 次 `NOT_READY` 后失败） | ❌ 限流 |
+| 19:0x | 本地确定性收尾（不耗 Gemini）：用新版 starter 的 `deploy_build.py`（restyle 成 45 beats）+ `check_page.cjs` 真实浏览器验收 | ✅ 全项 PASS |
+
+（试跑后未再继续 webaudit / webfix / verify web —— 测试目的是提炼 skill 经验，不是把 CS170 资料做完；这也是为什么 `examples/cs170/` 的网页半场没有过内容审计门禁。）
+
+### 对照验收标准
+
+| 项 | 结果 |
+|---|---|
+| P1 产物存在可用 | ✅ PDF 4 页 + HTML（7 节 / 4 widget / 45 beats）；无占位符 |
+| P2 内容质量 | ✅ PDF 半场：官方材料、worked examples、audit 修 7 处、verify `NO ERRORS`。⚠️ 网页半场：webaudit / verify web 因限流未完成 |
+| P3 Web 设计验收 | ✅ `check_page.cjs` 全项 PASS：Times New Roman；361 个 `mjx-container`、0 残留 `$`；1280 / 390 无横向溢出；question-first 初始 0/7 → 滚完全部 7/7 揭示、121/121 逐块出现；JS 错误 0、console 错误 0、坏请求 0；截图目检干净。⚠️ 同上：文本内容未过独立审计 |
+| P4 PDF 质量 | ✅ 4 页双栏、4 张 TikZ、逐页 PNG 目检无空页/溢出/缺字 |
+| P5 过程与忠实度 | ✅ 原个人工程 md5 未变；未发布、未 push；工作区留有完整可复用资产；模型分工基本符合（agent 仅做一处最小 LaTeX 收紧并记录在案） |
+
+## 试跑暴露的问题 → 已修回 skill / starter
+
+| 现象 | 修复 |
+|---|---|
+| ChatGPT 无额度 / 被禁 | `pipe.py` / `verify.py` 默认 `ALLOW_GPT=0`；`gpt` 阶段改走 Gemini，fenced Markdown + 自动去围栏；skill 铁律 10 写死 |
+| Gemini 输入上限 ~20K 字符 | `MAX_PROMPT=17500` 硬上限（outline/story 超限直接报错并提示压缩 notes）；`split_chunks(≤13K)` 自动分块 audit/webaudit；verify 分片 ≤12K；outline ≤ ~1,100 词、story ≤ ~1,400 词 |
+| 菜单文本粘连 `Deeper analysisNeon` → `no menu item /Neon/` | `pipe.chat()` 选择器报错自动 `--no-model` 重发；文档写明 `picks: [/Neon/]` 与 `WEB_CHAT_JS` 覆盖法；SKILL 铁律 9 更新 |
+| `google.com/sorry` 限流（重试反而更糟） | `pipe.chat()` 识别 `/sorry/` 立即抛 `Gemini is rate-limited by Google ...`，不盲目重试、不换 GPT；文档写明冷却 30–60 分钟后续跑 |
+| 后台被杀留下 `.lock-gemini`，下次干等 90 分钟 | 锁目录写入 PID；下次运行发现 PID 已死自动回收（`stale lock ... reclaiming`）；退出容错 |
+| GLM 生 widget 太慢 | `widgets` 默认 GLM、单次超 `WIDGET_TIMEOUT`（默认 900s）或失败自动回退 DeepSeek-Flash；`WIDGET_MODEL=ds` 直用 DS；`q.js` 支持 `QODER_TIMEOUT` |
+| Gemini 回复夹带 `Show code` / `Gemini said`（verify 分片里贴着 `NO ERRORS`） | `pipe.chat()` 落盘前 `clean_reply()` 清洗 |
+| story.md 20 KB 超目标但没人提醒 | `story()` 打印词数与字符数，超 1600 词打印 warning |
+| 页面自动请求 `/favicon.ico` → 控制台 404 噪声 | `templates/build.py`、`restyle.py`、`deploy_build.py` 的 `<head>` 加 `<link rel="icon" href="data:,">`；重跑 QA 后 consoleErrors 为空 |
+| verify 重审时旧分片产物被跳过 | 文档写明：改完先删 `work/verify/<key>.<i>*`（或换 `TAG`）再重跑 |
+| agent 后台长跑 2 小时被系统超时杀掉 | 文档写明：流水线按阶段分次跑；被杀后重跑同一条命令，已有产物自动跳过 |
+
+离线回归：`tests/tools/test_starter_units.py`（13 项：unfence / clean_reply / split_chunks / pairs / 死锁回收 / 假 sender 的 `/sorry` 报错路径与清洗去围栏路径），全部通过。
+
+## 样张（`examples/cs170/`）
+
+- `cs170-graphs.pdf` —— 4 页 Review Sheet（PDF 半场过了 audit + verify `NO ERRORS`）
+- `graphs.html` —— 经 `deploy_build.py` restyle 的交互复习页（网页内容**未经** webaudit / verify，仅用于展示流程产出与浏览器 QA 形态）
+- `outline.md` —— Gemini 产出的结构大纲；`qa.json` —— `check_page.cjs` 结果（已去掉本机路径）；`screenshots/` —— 桌面与手机截图

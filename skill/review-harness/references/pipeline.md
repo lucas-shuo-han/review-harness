@@ -1,0 +1,181 @@
+# Pipeline：raw 对话 / 官方材料 → 知识资产 → 复习 PDF/HTML → 审核 → 组装 → 发布
+
+**推荐用法**：把仓库的 `starter/` 复制到你的工作目录，在 `configs/<ID>.json` 注册每个 Session；脚本按自身位置定位，模板在 `templates/`，不需要改代码。
+
+```
+<workdir>/
+  pipe.py  verify.py  deploy_build.py  restyle.py  hx.js  chunk.py  q.js  extract_pdf.py  check_page.cjs
+  hub.css  hub.js  vcode.py
+  templates/（preamble.tex sheet_base.tex ds_figs.txt web_header.md build.py widget_prompt.txt LIVING_DESIGN_PHILOSOPHY.md）
+  configs/<ID>.json      sessions.json      routing.json
+  prompts/map.md         work-orders/       raw/       work/<ID>/       deploy/<course>/
+```
+
+> 若沿用桌面上原有的个人 `review-harness/` 项目：它的配置在 `pipe.py` 的 `CFG` 字典、审核在 `verify.py` 的 `SRC` 表、组装在 `deploy_build.py` 的 `P` 列表。**新项目请用 starter 的 configs 方式**。
+
+环境变量（可选）：`WEB_CHAT_JS`（web_chat.js 路径，默认 `~/.qoder-cn/skills/chat/web_chat.js` → `~/.claude/...` → `~/.Codex/...`）、`TECTONIC`（默认 `D:/miniconda/Library/bin/tectonic.exe` 若存在，否则 `tectonic`）、`TECTONIC_CACHE_DIR`、`SITE=gemini`、`TAG`、`QODERCLICN`、`QODER_TIMEOUT`（毫秒，单次 Qoder CLI 超时）、`WIDGET_MODEL`（默认 `glm`；`ds` 直接用 DeepSeek 生 widget）、`WIDGET_TIMEOUT`（秒，GLM widget 超时，默认 900）、`MAX_PROMPT` 固定 17500。**只用 Gemini**：`ALLOW_GPT` 默认 0，`pipe.py` / `verify.py` 不会调用 ChatGPT；`gpt` 阶段自动改走 Gemini（fenced Markdown，自动去围栏）。只有用户明确说 ChatGPT 可用时才设 `ALLOW_GPT=1`。
+
+---
+
+## 0. 准备（一次）
+
+- 专用 Chrome 以 `--remote-debugging-port=9222` 运行并已登录 chatgpt.com 与 gemini.google.com（`web_chat.js`、`hx.js`、`fetch_chat_json.cjs` 都连它）。
+- `web_chat.js` 发送器（`~/.qoder-cn/skills/chat/web_chat.js`）支持：`check [gpt|gemini]`、`send <gpt|gemini> <prompt> <out> [--timeout N] [--no-model] [--title t] [--delete]`。
+- **省访问规则**：`check` 整个任务最多做一次（只查要用的站）；`out` 已有内容时 `pipe.chat()` 会跳过不重发；Gemini 若报 `no model picker` / `no menu item` / `no effort slider` 就加 `--no-model` 重发（`pipe.chat()` 自动回退）；Gemini 输入上限 ~20K 字符 → `pipe.py` 对超过 17.5K 的 outline/story prompt 直接报错，对 audit/webaudit 按 ≤13K 自动分块，`verify.py` 分片 ≤12K；日志出现 `google.com/sorry` 即被 Google 限流/人机验证，停手等 30–60 分钟再续跑（`pipe.chat()` 会直接抛限流错，不会盲目重试）。
+- Python：PyMuPDF（`fitz`）、beautifulsoup4；Node：Playwright 或 puppeteer + 一个 Chromium 可执行文件（给 `check_page.cjs` 的 `CHROME_EXE`）；tectonic；Qoder CLI（`qoderclicn`，`q.js` 用 `-p -m DeepSeek-Flash|GLM-5.3-Flash --no-session-persistence --permission-mode bypass_permissions -w <wd>`，超时 30 分钟）。
+
+## 1. 归档（hx.js；有教学对话时）
+
+```bash
+node hx.js status
+node hx.js add <ID> "<topic>"          # -> sessions.json, status=planned
+node hx.js dispatch <ID>               # 新建对话、贴入 work-orders/<ID>.md、发送、PATCH 标题 "[ID] topic"
+node hx.js link <ID> <chat_url>        # 关联已存在对话
+node hx.js archive <ID>                # -> raw/<ID>.json + raw/<ID>.md
+node hx.js archive all
+```
+
+- 通过 `%LOCALAPPDATA%\GeminiBridge\mcp\node_modules\playwright` 连 CDP 9222。
+- `archive` 取 `/api/auth/session` 的 accessToken 调 `/backend-api/conversation/<id>`（429 自动等 15s 重试 5 次），从 `current_node → parent` 还原当前分支，渲染 USER/AI 轮次。
+- 新归档 md 比已有文件短 >200 字节（分支变化）时，旧文件改名 `<ID>.<timestamp>.md/.json` 保留，不覆盖。
+- 未登记的单条对话：`node <skill>/scripts/fetch_chat_json.cjs <cid> out.json` → `node <skill>/scripts/render_chat.cjs out.json out.md`。
+
+## 2. 材料蒸馏（得到 `work/<ID>/notes0?.md`；outline 自动合并为 `notes_all.md`）
+
+### 2a. 有 raw 对话：Map（弱模型）
+
+```bash
+python chunk.py <ID> "<session label>"     # 需要 configs/<ID>.json 已有该 ID
+# -> work/<ID>/chunk00.md ... work/<ID>/p00.txt ...
+node q.js ds work/<ID>/p00.txt "<abs work dir>" > work/<ID>/log00.txt &
+```
+
+- `chunk.py` 按 `^## USER #` 切分 `raw/<ID>.md`，每块 ~27,000 字符。
+- `p0k.txt` 要求：英文 Markdown、≤1500 词、只写块内内容、不发明、公式 `$...$`、中文译英、保留官方引用；四节：`## Knowledge points`、`## Student confusions & corrections`（引 `USER #n`）、`## Worked examples`、`## Intuitions worth keeping`。
+- 所有 `notes0k.md` 由 outline 阶段自动合并成 `work/<ID>/notes_all.md`（glob `notes0?.md`，最多 10 块）作为输入。
+
+### 2b. 无 raw 对话（官方材料冷启动）：材料蒸馏
+
+```bash
+python <skill>/scripts/extract_pdf.py <source_dir> work/<ID>/src_txt
+```
+
+- 输出 `src_txt/<name>.txt`，每页带 `===== PAGE N =====`；保留目录结构（`lec__*.txt`、`pdf__*.txt`）。
+- 文字抽取读不出的图/表格/图题：`python -c "import fitz; d=fitz.open(p); d[i].get_pixmap(dpi=110).save('x.png')"`，再读图（必要时 `PIL.Image.crop(...).resize(...)` 放大）。
+- 自己精读（快模型可辅助分块提取，但数字/定理要人工核对原文）后写 `work/<ID>/notes00.md`（若拆多块用 notes01.md …；outline 会自动合并成 `notes_all.md`）。**必须精炼：≤ ~10K 字符（~1,500 词）**——outline 会把它整段发给 Gemini（17500 字符上限，超了直接报错）；详细长版另存 `notes_full.md` 备查：
+  - 考纲范围（来自 index / schedule / policies）；**官方写明的**考试规则（没写的不要编造，如 cheat sheet / calculator 规则未提就不写）；
+  - 每个主题：定义 / 定理 / 算法 / 复杂度 / 证明梗概；
+  - worked numeric examples（逐步数字与最终答案，自己重算核对）；
+  - 常见坑（Pitfall）；
+  - 每条标出处（Lec 5 / Disc 3 / HW 4 / policies）。
+
+## 3. 注册 Session：`configs/<ID>.json`
+
+复制 `configs/example.json` 修改。字段：
+
+| 字段 | 含义 |
+|---|---|
+| `id` | Session ID（如 `CS170-GRAPH`），对应 `work/<ID>/` |
+| `course` | 课程简称（如 `CS170`，用于标题） |
+| `cdesc` | 课程完整描述（如 `CS170, UC Berkeley, Fall 2026`） |
+| `topic` | 主题（小写，进提示词，如 `graphs`） |
+| `name` | 主题名（如 `Graphs`） |
+| `sub` | 网页副标题一句话 |
+| `L` | section 字母前缀（如 `G`） |
+| `tex` | LaTeX 文件名（如 `S01`） |
+| `pages` / `words` | PDF 目标页数 / 总词数 |
+| `secs` | PDF section 范围（如 `"5-6"`） |
+| `nfig` | TikZ 图数量上限 |
+| `wsecs` / `wwords` | Web section 范围 / 总词数 |
+| `nw` | widget 数量上限 |
+| `story` | 叙事主线一句话 |
+| `extra` | 必写：薄弱点（每个配 worked example）、官方范围与约定、排除内容 |
+| `deploy` | `{course, slug, title, page, pdf}` 给 `deploy_build.py` 用 |
+
+## 4. PDF 阶段（`python pipe.py <ID> outline sections figs assemble audit fix`）
+
+| 阶段 | 执行者 | 输入→输出 | 要点 |
+|---|---|---|---|
+| `outline` | Gemini（`chat('gpt', …)` 自动改走 Gemini，```markdown 源） | `work/<ID>/notes0?.md`（自动合并 `notes_all.md`）→ `outline_prompt.md`（≤17.5K 字符，超了报错）→ `outline.md` | 按真实课程/考试结构；双栏 10pt ≤pages 页；`## <L>1. Title` / `### <L>1.1 ★ name`；`## Diagram plan`（D1..）；`## Coverage gaps`；只输出 Markdown；**outline 本身 ≤ ~1,100 词**（story 阶段会把它发给 Gemini） |
+| `sections` | Gemini | `outline.md` 每节 → `gem/<k>.md` → `<k>.out.md` | 一个 ```latex 代码块（`\section{...}`、`itemize`、`\item[\textbf{Lk.1}]`、星标 `$^\star$`），结尾 `END OF SECTION`；栏宽仅 8.4cm 要断行；图位置 `%FIG: Dk`；`\textit{Pitfall:}` / `Why:` / `Example:`；不提 chat/USER #n |
+| `figs` | Qoder DeepSeek | `ds_figs.txt` → `tex/figs/Dk.tex` | 用 `templates/preamble.tex` 与 `templates/ds_figs.txt`；要求检查每个数字/公式，渲染 PNG 看标签无重叠 |
+| `assemble` | 脚本 | `templates/sheet_base.tex` + 各节 → `tex/<tex>.tex` | 把 `%FIG: Dk` 换成 `\begin{center}\input{figs/Dk}\end{center}`；`%%TITLE%%` 替换为 `<course> Final Review — <name>`；自动修 Unicode 标点 |
+| `tex`（assemble 内） | 脚本 | tectonic → `tex/<tex>.pdf` + `pg*.png` | `compile_tex`；检查页数 |
+| `audit` | Gemini（```markdown 源） | `tex/<tex>.tex` 正文 + 图 → 自动按 ≤13K 字符分块 → `audit_p<k>.md` → `audit<k>.md` → 合并 `audit.md` | 逐公式/推导/符号/数值/表/图；`## A. Definitely wrong` / `## B. Imprecise, worth fixing` / `## F. Figures`；每条 Source（逐字单行）/Why/Corrected；无错写 `NO ERRORS`；其他分块未展示，不报缺失引用 |
+| `fix` | Gemini | `audit.md` + 源 → `gem/fix*.md` → `.out.md` | 每 8 条一组；```text 块内 `OLD:` / `NEW:` 对（OLD 逐字唯一），结尾 `DONE-DONE`；只在恰好命中一次时替换；打印 applied x/y；重编译 |
+
+PDF 检查：`work/<ID>/tex/pg*.png` 逐页看图（无空页/溢出/缺字）。
+
+## 5. Web 阶段（`python pipe.py <ID> story webtext widgets build webaudit webfix`）
+
+| 阶段 | 执行者 | 输入→输出 | 要点 |
+|---|---|---|---|
+| `story` | Gemini（```markdown 源） | `outline.md` + `templates/design_rules.md`（设计规则摘要）→ `web/story_p.md`（≤17.5K 字符）→ `web/story.md` | 只输出分镜（≤ ~1,400 词）：`## 1. Narrative spine`（5–8 句）、`## 2. Section storyboard`（`### S1. Title`：开场问题/关键结论/要点与 pitfalls/自测题+答案/词数/widget）、`## 3. Widgets`（`### W1.` 给小型编码模型的完整规格：控件、公式、绘制、初始状态、数值验收用例、720px 宽 ×≤360px 高、无库）、`## 4. Guardrails` |
+| `webtext` | Gemini | `web/gem/S<k>.md` → `S<k>.out.md`（```html 代码块） | 复用 `templates/web_header.md` 的文章头规则（`pipe.py` 替换课程/主题）；代码与位串放 `<code>`（转义），TeX 内 `\lt`/`\gt`；表格 ≤4 列短列；widget 引导句只提规格里有的控件 |
+| `widgets` | Qoder GLM（慢/超时自动回退 DeepSeek） | `web/widgets/<k>.spec.md` + `p<k>.txt` → `W<k>.html` | 模板 `templates/widget_prompt.txt`；并发 3；文本极简；720px 与 343px 无标签重叠；核对数值验收用例；`WIDGET_MODEL=ds` 可跳过 GLM，GLM 单次超 `WIDGET_TIMEOUT`（默认 900s）失败自动用 `q.js ds` 重试 |
+| `build` | 脚本 | `templates/build.py` 改标题/副标题/section 数 → `web/build.py` → `web/page.html` | 把 `gem/S*.out.md` 与 `widgets/W*.html` 组装成完整页面（Times New Roman、MathJax SVG、details.check 揭示规则） |
+| `webaudit` | Gemini（```markdown 源） | 全部 HTML 文本 → 自动按 ≤13K 字符分块 → `web/audit_p<k>.md` → `web/audit<k>.md` → 合并 `web/audit.md` | 审计每公式/推导/符号/数值/自测答案，格式同 PDF |
+| `webfix` | Gemini | OLD/NEW 对修 `web/gem/S*.out.md` 后重建 | 同 PDF `_fix` |
+
+## 6. 二轮独立审核（NO ERRORS 门禁）
+
+```bash
+python verify.py pdf <key> work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
+python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
+# 例：python verify.py pdf CS170-GRAPH-PDF work/CS170-GRAPH/tex/S01.tex --figs work/CS170-GRAPH/tex/figs --topic "CS170 graphs"
+```
+
+- 环境变量：`SITE=gemini`（默认，也是唯一选项；`ALLOW_GPT=1` 才允许 `gpt`）；`TAG` 输出后缀。
+- 审核规则：只报「确实错误或会误导考试」的陈述/公式/数字/代码/图内容；重新推导数值例子；不报缺少 caveat、风格、常规课程简化；每条 `### A1. item/section — title` + Source（逐字单行）/Why/Corrected；**无错误时必须精确回答 `NO ERRORS`**。
+- 分片：Gemini ≤12,000 字符/片（上限 ~20K，留安全边际）；GPT ≤40,000。结果写 `work/verify/<key>[.<i>][TAG].audit.md` 与合并版 `<key>[TAG].audit.md`；最后打印 `GATE PASS/FAIL`。
+- 不是 `NO ERRORS` 的问题：A 类（确定错误）必须修并重跑该片；修的时候优先 `pipe.py fix` 或直接最小编辑，再 `python verify.py ...` 用 `TAG` 区分重审产物；改完要先删掉该片旧的 `work/verify/<key>.<i>[...].audit.md`（`pipe.chat()` 见到已有输出会直接跳过），再重跑。
+
+## 7. 组装（deploy_build.py）
+
+- 读取 `configs/*.json` 中带 `deploy` 块的条目：
+  - 生成 `deploy/<course>/<slug>.html`：去掉 `Final Review — S0x ` 编号；副标题后插 `Download PDF · All topics` 链接；加 MathJax 宽公式样式；`restyle.convert` 转成 `hub.css`/`hub.js` 外观（beats 逐块、question-first、滚动揭示），并打印 `TEXT SAME/DIFFERS`、beats 数、残留 S0x 编号；
+  - 复制 PDF 为 `deploy/<course>/<course>-<slug>.pdf`；
+  - 生成 `deploy/<course>/index.html` 与 `.htaccess`（`Require all granted`）；
+  - 可选 `configs/_deploy_extras.json` 追加其他文件（如 `practice.html`）。
+- 复制 `hub.css`/`hub.js` 由 `deploy_build.py` 自己完成（如缺失会报错；确认 starter 里有）。
+
+## 8. 真实浏览器 QA（check_page.cjs）
+
+```bash
+node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots shots/ --json qa.json
+```
+
+- 检查：实际渲染字体（Times New Roman）、MathJax（`mjx-container` > 0 且无残留 `$...$`）、`.beat` ≥ 3、桌面 1280 与手机 390 无横向溢出、question-first 初始 0 个 `.ans.shown`/`.in-el.on`、滚到底全部揭示、`js_errors`/`pageerror`/`badResponses` 为 0、无占位符、PDF 存在且大小合理。
+- 依赖 Playwright（默认 `%LOCALAPPDATA%/GeminiBridge/mcp/node_modules/playwright`）与 Chromium（`CHROME_EXE` 环境变量或默认 `D:/devcache/ms-playwright/chromium-1248/chrome-win64/chrome.exe`）；按本机修改即可。
+- 人工看 `shots/` 截图：60px 目检纸色/accent/密度/无重叠。
+
+## 9. 发布（门禁通过后）
+
+```bash
+scp -o BatchMode=yes -r deploy/<course> <user>@ssh.ocf.berkeley.edu:public_html/
+ssh -o BatchMode=yes <user>@ssh.ocf.berkeley.edu 'chmod -R a+rX public_html/<course>'
+curl -s -o /dev/null -w "%{http_code} live\n" https://www.ocf.berkeley.edu/~<user>/<course>/index.html
+```
+
+- 没有用户明确授权不发布；本地验证通过、不 push GitHub 是测试默认约定。
+
+## 10. 已知坑与约定
+
+- **Gemini 模型选择失败**（`no model picker` / `no menu item /Neon/` / `no effort slider`）：Gemini 页面改版时会出现；典型症状是菜单项文本粘连成 `Deeper analysisNeon` 导致旧 `picks: [/\bNeon\b/]` 匹配失败。`pipe.chat()` 遇到这些报错会自动加 `--no-model` 重发（直接用页面当前模式）；也可以用 `WEB_CHAT_JS` 指向一份把 picks 改成 `[/Neon/]` 的 `web_chat.js` 副本（不必改全局那份）。
+- **Google 限流（`google.com/sorry`）**：发送过于密集时 `web_chat.js` 返回 `NOT_READY https://www.google.com/sorry/index?...`，重试只会更糟。`pipe.chat()` 看到 `/sorry/` 会立刻抛 `Gemini is rate-limited by Google ...` 并建议等 30–60+ 分钟后重跑同一条命令（已完成产物会自动跳过）；不要换 GPT。
+- **残留锁 `.lock-gemini`**：后台/子进程被强杀会留下锁目录，旧版会让下次运行干等 90 分钟。现在锁目录里写有 PID，下次运行发现 PID 已死会自动回收（并打印 `stale lock ... reclaiming`）；仍可在确认无进程运行时手动删除 `.lock-*`。
+- **Gemini UI 标签污染**：复制出来的回复偶发夹带 `Show code` / `Gemini said` 两行，`pipe.chat()` 会先清掉再落盘（`verify` 的 chunk 里曾出现过 `Gemini said` 紧贴 `NO ERRORS`）。
+- **GLM 生成 widget 极慢**：实测 GLM-5.3-Flash 可能 10+ 分钟才回一条或 20 分钟无输出；`widgets` 阶段默认用 GLM，单次超 `WIDGET_TIMEOUT`（默认 900s）或失败会自动回退 DeepSeek-Flash（质量可用、能过 build），赶时间直接 `WIDGET_MODEL=ds`。
+- **长跑被超时杀**：别把整条流水线塞进一条后台命令跑超过 1 小时；按阶段分次跑（PDF 一段、verify 一段、Web 一段）；中途被杀就重跑同一条命令，已有产物 `pipe.chat()` 会跳过（注意删残留锁，见上）。
+- **story 过长**：`story.md` 目标是 ≤ ~1,400 词；超了 `pipe.py` 会打印 warning（它会被塞进每条 webtext prompt，过长可能触顶 17.5K 上限）。超限时手删 §4 Guardrails 里的重复句即可。
+- **不用 GPT**：ChatGPT 无额度。`pipe.py`/`verify.py` 默认 Gemini-only；不要设 `ALLOW_GPT=1` / `NO_GPT=0`。`pipe.py` 会把 outline/audit/story/webaudit 发给 Gemini 并要求 ```markdown 围栏输出，再自动去围栏（保留标题和公式源）。
+- **Gemini 输入上限 ~20K 字符**：会拒绝；`pipe.py` 对 outline/story prompt 设 17.5K 硬上限（超了报错，需压缩 `notes00.md` 到 ~10K 字符 / `outline.md` 到 ~1,100 词），对 audit/webaudit 自动按 ≤13K 字符分块；`verify.py` 分片 ≤12K。
+- **Gemini 普通拒绝/报错**：`pipe.chat()` 最多重试 4 次（间隔 25s）；仍失败读 `.log` 排查（超长 / 页面状态 / 限流），不要改走 GPT。
+- **Qoder 配额**：日志出现 403 → 报 `Qoder quota (403)`，停止该 lane，稍后再跑。
+- **tectonic**：`TECTONIC` 可指定；缓存用 `TECTONIC_CACHE_DIR`（默认 `D:/tectonic_cache`）。
+- **不要覆盖 raw/**：唯一原始事实来源；蒸馏笔记、审计、页面都可重生成。
+- **公开 vs 私人**：公开材料不出现 `USER #n`、chat 语气、个人信息、学习进度、职业拓展。
+- **原始考题**保持原文；考试约定（cheat sheet、计算器、考纲范围）以当年官方为准，官方没写就别写死。
+- **每次给数字都说明假设**。
+- **不要把「教材生产进度」当学习进度**；不要无限抛光，达到停止条件就停。
+- **Windows/Git Bash**：Python 用 `C:/...`、`D:/...` 路径（不认 `/d/...`）；带空格/中文/长命令建议后台跑；JSON 里的正则经 shell heredoc 易被转义破坏——写成脚本文件再运行。

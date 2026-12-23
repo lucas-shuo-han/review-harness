@@ -1,0 +1,22 @@
+\documentclass[10pt,letterpaper,twocolumn]{article}
+\usepackage[margin=0.55in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,tabularx,microtype,tikz,enumitem,titlesec,graphicx}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\setlength{\columnsep}{0.25in}
+\raggedright\setlength{\parindent}{0pt}\setlength{\parskip}{2.5pt}
+\setlist{nosep,leftmargin=1.2em}
+\pagestyle{plain}
+\titleformat{\section}{\normalsize\sffamily\bfseries}{\thesection}{.5em}{}[\vspace{-3pt}\rule{\columnwidth}{.4pt}]
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\newcommand{\R}{\mathbb R}\newcommand{\soft}{\operatorname{softmax}}
+\newcommand{\SC}{\,$\bigstar$}
+\newcommand{\I}[2]{\par\smallskip\noindent\textbf{\sffamily #1}\enspace\textbf{#2.}\ }
+\newcommand{\link}[1]{\par\noindent\textit{#1}\par}
+\newcommand{\ex}{\par\noindent\textit{Exam move:}\ }
+\newcommand{\pit}{\par\noindent\textit{Pitfall:}\ }
+\newcommand{\why}{\par\noindent\textit{Why:}\ }
+\tikzset{nodebox/.style={draw,rounded corners=2pt,minimum height=6mm,align=center,font=\small},arr/.style={-{Stealth[length=1.6mm]},semithick}}
+\raggedbottom
+\begin{document}
+\noindent{\large\sffamily\bfseries %%TITLE%%}\par

@@ -1,0 +1,27 @@
+{
+  "_comment": "Copy to configs/<ID>.json and fill in. pipe.py loads every configs/*.json with an id.",
+  "id": "DEMO-S01",
+  "course": "CS170",
+  "cdesc": "CS170 (UC Berkeley, Fall 2026)",
+  "topic": "graphs",
+  "name": "Graphs",
+  "sub": "One short subtitle for the web page",
+  "L": "G",
+  "tex": "S01",
+  "pages": 4,
+  "words": 2100,
+  "secs": "5-6",
+  "nfig": 4,
+  "wsecs": "6-7",
+  "wwords": 3000,
+  "nw": 5,
+  "story": "from A through B to C — the one-sentence narrative spine",
+  "extra": "Weak spots that MUST get a worked numeric example each: ... Exam rules: ...",
+  "deploy": {
+    "course": "cs170",
+    "slug": "graphs",
+    "title": "Graphs",
+    "page": "work/DEMO-S01/web/page.html",
+    "pdf": "work/DEMO-S01/tex/S01.pdf"
+  }
+}
