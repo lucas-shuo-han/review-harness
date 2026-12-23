@@ -13,7 +13,7 @@
 
 > 若沿用桌面上原有的个人 `review-harness/` 项目：它的配置在 `pipe.py` 的 `CFG` 字典、审核在 `verify.py` 的 `SRC` 表、组装在 `deploy_build.py` 的 `P` 列表。**新项目请用 starter 的 configs 方式**。
 
-环境变量（可选）：`WEB_CHAT_JS`（web_chat.js 路径，默认 `~/.qoder-cn/skills/chat/web_chat.js` → `~/.claude/...` → `~/.Codex/...`）、`TECTONIC`（默认 `D:/miniconda/Library/bin/tectonic.exe` 若存在，否则 `tectonic`）、`TECTONIC_CACHE_DIR`、`SITE=gemini`、`TAG`、`QODERCLICN`、`QODER_TIMEOUT`（毫秒，单次 Qoder CLI 超时）、`WIDGET_MODEL`（默认 `glm`；`ds` 直接用 DeepSeek 生 widget）、`WIDGET_TIMEOUT`（秒，GLM widget 超时，默认 900）、`MAX_PROMPT` 固定 17500。**只用 Gemini**：`ALLOW_GPT` 默认 0，`pipe.py` / `verify.py` 不会调用 ChatGPT；`gpt` 阶段自动改走 Gemini（fenced Markdown，自动去围栏）。只有用户明确说 ChatGPT 可用时才设 `ALLOW_GPT=1`。
+环境变量（可选）：`WEB_CHAT_JS`（web_chat.js 路径，默认 `~/.qoder-cn/skills/chat/web_chat.js` → `~/.claude/...` → `~/.Codex/...`）、`TECTONIC`（默认 `D:/miniconda/Library/bin/tectonic.exe` 若存在，否则 `tectonic`）、`TECTONIC_CACHE_DIR`、`SITE=gemini`、`TAG`、`QODERCLICN`、`QODER_TIMEOUT`（毫秒，单次 Qoder CLI 超时）、`WIDGET_MODEL`（默认 `ds`，直接用 DeepSeek-Flash 生 widget；设 `glm` 先试 GLM-5.3-Flash）、`WIDGET_TIMEOUT`（秒，GLM widget 超时，默认 900）、`MAX_PROMPT` 固定 17500。**只用 Gemini**：`ALLOW_GPT` 默认 0，`pipe.py` / `verify.py` 不会调用 ChatGPT；`gpt` 阶段自动改走 Gemini（fenced Markdown，自动去围栏）。只有用户明确说 ChatGPT 可用时才设 `ALLOW_GPT=1`。
 
 ---
 
@@ -110,9 +110,9 @@ PDF 检查：`work/<ID>/tex/pg*.png` 逐页看图（无空页/溢出/缺字）�
 
 | 阶段 | 执行者 | 输入→输出 | 要点 |
 |---|---|---|---|
-| `story` | Gemini（```markdown 源） | `outline.md` + `templates/design_rules.md`（设计规则摘要）→ `web/story_p.md`（≤17.5K 字符）→ `web/story.md` | 只输出分镜（≤ ~1,400 词）：`## 1. Narrative spine`（5–8 句）、`## 2. Section storyboard`（`### S1. Title`：开场问题/关键结论/要点与 pitfalls/自测题+答案/词数/widget）、`## 3. Widgets`（`### W1.` 给小型编码模型的完整规格：控件、公式、绘制、初始状态、数值验收用例、720px 宽 ×≤360px 高、无库）、`## 4. Guardrails` |
+| `story` | Gemini（```markdown 源） | `outline.md` + `templates/design_rules.md`（设计规则摘要）→ `web/story_p.md`（≤17.5K 字符）→ `web/story.md` | 只输出分镜（≤ ~2,600 词，要容纳 spine + 每节分镜 + 完整 widget 规格）：`## 1. Narrative spine`（5–8 句）、`## 2. Section storyboard`（`### S1. Title`：开场问题/关键结论/要点与 pitfalls/自测题+答案/词数/widget）、`## 3. Widgets`（`### W1.` 给小型编码模型的完整规格：控件、公式、绘制、初始状态、数值验收用例、720px 宽 ×≤360px 高、无库）、`## 4. Guardrails` |
 | `webtext` | Gemini | `web/gem/S<k>.md` → `S<k>.out.md`（```html 代码块） | 复用 `templates/web_header.md` 的文章头规则（`pipe.py` 替换课程/主题）；代码与位串放 `<code>`（转义），TeX 内 `\lt`/`\gt`；表格 ≤4 列短列；widget 引导句只提规格里有的控件 |
-| `widgets` | Qoder GLM（慢/超时自动回退 DeepSeek） | `web/widgets/<k>.spec.md` + `p<k>.txt` → `W<k>.html` | 模板 `templates/widget_prompt.txt`；并发 3；文本极简；720px 与 343px 无标签重叠；核对数值验收用例；`WIDGET_MODEL=ds` 可跳过 GLM，GLM 单次超 `WIDGET_TIMEOUT`（默认 900s）失败自动用 `q.js ds` 重试 |
+| `widgets` | Qoder DeepSeek（默认；`WIDGET_MODEL=glm` 则先试 GLM，慢/超时回退 DS） | `web/widgets/<k>.spec.md` + `p<k>.txt` → `W<k>.html` | 模板 `templates/widget_prompt.txt`；并发 3；文本极简；720px 与 343px 无标签重叠；核对数值验收用例；默认 `ds`；设 `WIDGET_MODEL=glm` 时单次超 `WIDGET_TIMEOUT`（默认 900s）或失败自动用 `q.js ds` 重试 |
 | `build` | 脚本 | `templates/build.py` 改标题/副标题/section 数 → `web/build.py` → `web/page.html` | 把 `gem/S*.out.md` 与 `widgets/W*.html` 组装成完整页面（Times New Roman、MathJax SVG、details.check 揭示规则） |
 | `webaudit` | Gemini（```markdown 源） | 全部 HTML 文本 + **widget 的渲染文本/控件/规格** → 自动按 ≤15.6K 字符分块 → `web/audit_p<k>.md` → `web/audit<k>.md` → 合并 `web/audit.md` | 审计每公式/推导/符号/数值/自测答案，以及每个 widget 的标签、显示数字、初始状态、控件与 spec 数值验收用例是否一致（widget JS 源码不交给审计；用 `wtext.cjs` 无头渲染取初始可见文本与控件清单）；格式同 PDF |
 | `webfix` | Gemini | OLD/NEW 对修 `web/gem/S*.out.md`（和 `web/widgets/W*.html`）后重建 | 同 PDF `_fix` |
@@ -180,9 +180,9 @@ curl -s -o /dev/null -w "%{http_code} live\n" https://www.ocf.berkeley.edu/~<use
 - **残留锁 `.lock-gemini`**：后台/子进程被强杀会留下锁目录，旧版会让下次运行干等 90 分钟。现在锁目录里写有 PID，下次运行发现 PID 已死会自动回收（并打印 `stale lock ... reclaiming`）；仍可在确认无进程运行时手动删除 `.lock-*`。
 - **Gemini UI 标签污染**：复制出来的回复偶发夹带 `Show code` / `Gemini said` 两行，`pipe.chat()` 会先清掉再落盘（`verify` 的 chunk 里曾出现过 `Gemini said` 紧贴 `NO ERRORS`）。
 - **widget 的审计边界**：`webaudit` / `verify.py web` 审的是 widget 的渲染可见文本（`wtext.cjs` 无头加载各 `W*.html` 取初始状态）+ 控件清单 + spec 数值验收用例，**不把 JS 源码交给 Gemini**；行为正确性靠 `check_page.cjs` 的 `widgets_smoke` + 生成 prompt 的自检 + 截图目检。若审计指出 widget 显示文本错误，`gem/fix` 的 OLD/NEW 可能对不上 JS 渲染出的文本（MISS），需要手工改 `W*.html` 后重审该分片。
-- **GLM 生成 widget 极慢**：实测 GLM-5.3-Flash 可能 10+ 分钟才回一条或 20 分钟无输出；`widgets` 阶段默认用 GLM，单次超 `WIDGET_TIMEOUT`（默认 900s）或失败会自动回退 DeepSeek-Flash（质量可用、能过 build），赶时间直接 `WIDGET_MODEL=ds`。
+- **widget 生成默认走 DeepSeek-Flash**：实测 GLM-5.3-Flash 可能 10+ 分钟才回一条或 20 分钟无输出（白等 23 分钟），而 DeepSeek-Flash 并发 3 约 24 分钟出齐 4 个并过审计 / QA；所以 `widgets` 默认 `WIDGET_MODEL=ds`。想试 GLM 就 `WIDGET_MODEL=glm`：单次超 `WIDGET_TIMEOUT`（默认 900s）或失败自动回退 `q.js ds`。
 - **长跑被超时杀**：别把整条流水线塞进一条后台命令跑超过 1 小时；按阶段分次跑（PDF 一段、verify 一段、Web 一段）；中途被杀就重跑同一条命令，已有产物 `pipe.chat()` 会跳过（注意删残留锁，见上）。
-- **story 过长**：`story.md` 目标是 ≤ ~1,400 词；超了 `pipe.py` 会打印 warning（它会被塞进每条 webtext prompt，过长可能触顶 17.5K 上限）。超限时手删 §4 Guardrails 里的重复句即可。
+- **story 过长**：`story.md` 目标是 ≤ ~2,600 词（要容纳 7 节分镜 + 4 个完整 widget 规格，原 1,400 词目标实测不现实）；超了 `pipe.py` 会打印 warning（它会被塞进每条 webtext prompt，总 prompt 仍必须 < 17.5K 上限）。超限时手删 §4 Guardrails 里的重复句即可。
 - **不用 GPT**：ChatGPT 无额度。`pipe.py`/`verify.py` 默认 Gemini-only；不要设 `ALLOW_GPT=1` / `NO_GPT=0`。`pipe.py` 会把 outline/audit/story/webaudit 发给 Gemini 并要求 ```markdown 围栏输出，再自动去围栏（保留标题和公式源）。
 - **Gemini 输入上限 ~20K 字符**：会拒绝；`pipe.py` 对 outline/story prompt 设 17.5K 硬上限（超了报错，需压缩 `notes00.md` 到 ~10K 字符 / `outline.md` 到 ~1,100 词），对 audit/webaudit 自动按 ≤15.6K 字符分块；`verify.py` 分片 ≤15.6K（都保证整条 prompt < 17.5K）。
 - **Gemini 普通拒绝/报错**：`pipe.chat()` 最多重试 4 次（间隔 25s）；仍失败读 `.log` 排查（超长 / 页面状态 / 限流），不要改走 GPT。

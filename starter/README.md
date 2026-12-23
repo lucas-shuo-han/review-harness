@@ -44,10 +44,10 @@ Notes:
 - **Rate limit**: when Google answers with `google.com/sorry`, `pipe.chat()` raises a clear "rate-limited" error instead of retrying blindly — wait 30–60+ min, then rerun the same command (finished outputs are skipped). Never switch to GPT.
 - **Stale locks**: `.lock-<site>` holds the owner PID; a lock left by a killed/timed-out run is reclaimed automatically on the next run.
 - Gemini replies lose UI labels (`Show code`, `Gemini said`) before saving.
-- **Widgets**: GLM by default; if GLM fails or exceeds `WIDGET_TIMEOUT` seconds (default 900) the widget is regenerated with DeepSeek-Flash; set `WIDGET_MODEL=ds` to use DeepSeek directly. `QODER_TIMEOUT` (ms) caps a single `q.js` call.
+- **Widgets**: DeepSeek-Flash by default (`WIDGET_MODEL=ds`); set `WIDGET_MODEL=glm` to try GLM-5.3-Flash first — if GLM fails or exceeds `WIDGET_TIMEOUT` seconds (default 900) the widget is regenerated with DeepSeek-Flash. `QODER_TIMEOUT` (ms) caps a single `q.js` call.
 - `verify.py` chunks Gemini input at <=15.6K chars (prompts stay under 17.5K; the web model refuses ~20K+) and prints `GATE PASS/FAIL`; delete a chunk's old `work/verify/<key>.<i>*.audit.md` before re-auditing it (`run_all.py` does this automatically after applying fixes).
 - `webaudit` / `verify.py web` audit the article HTML **and** each widget's initial rendered text, control inventory and spec/numeric acceptance cases (rendered by `wtext.cjs`); widget JS source is not sent to the auditor — behaviour is covered by `check_page.cjs`'s `widgets_smoke` (ranges to min/mid/max, click buttons, must not throw and should re-render).
 - Run long pipelines stage by stage (PDF, verify, Web) rather than one giant background command; a killed run resumes cleanly because finished outputs are skipped.
-- `story.md` over ~1,600 words triggers a warning (it is embedded in every webtext prompt; keep it under ~1,400).
+- `story.md` over ~2,800 words triggers a warning (it is embedded in every webtext prompt; keep it under ~2,600).
 
 Requires: Python 3 with PyMuPDF + BeautifulSoup; Node + Playwright/puppeteer + a Chromium executable (`CHROME_EXE`, `PLAYWRIGHT_PATH` override the defaults); tectonic (`TECTONIC`, `TECTONIC_CACHE_DIR`); a dedicated Chrome on CDP 9222 signed in to gemini.google.com (and chatgpt.com for `hx.js` dispatch/archive) plus `web_chat.js` (`WEB_CHAT_JS`); Qoder CLI (`QODERCLICN`) for `q.js`.

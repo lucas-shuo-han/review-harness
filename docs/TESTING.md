@@ -29,7 +29,7 @@
 | 16:23 | assemble → `S01.pdf` 4 页；agent 看 PNG 修版式（表、overfull） | ✅ |
 | 16:25–16:30 | audit（Gemini 自动分 2 块）：抓到 7 处真错（centroid 唯一性措辞、有向图源/汇、Road Trip best-response 数值、product graph 边数、Bellman-Ford「任意权」×2 等）；`fix` 应用 7/7 | ✅ |
 | 16:33 | `verify.py pdf`：chunk0 `NO ERRORS`；另一片抓到 G5.2 上界表述偏松 → agent 收紧那句 LaTeX、删旧 chunk 产物重跑 → **GATE PASS**（3 片，含 1 次拒答自动重试） | ✅ |
-| 16:48 | story（Gemini，93 s；20 KB / ~3,100 词，**超出 ~1,400 词目标**，但后续 prompt 仍 < 17.5K） | ⚠️ |
+| 16:48 | story（Gemini，93 s；20 KB / ~3,100 词，超出当时 1,400 词目标——该目标不现实，后改为 ~2,600 词；后续 prompt 仍 < 17.5K） | ⚠️ |
 | 16:53–17:00 | webtext 7 节（Gemini，共 26 KB） | ✅ |
 | 17:00–17:47 | widgets：GLM-5.3-Flash ~14 分钟/条、20 分钟无输出 → agent 回退 DeepSeek-Flash 产出 W1–W4（含 png） | ⚠️ → ✅ |
 | 17:45 | 主后台命令到 2 小时被系统超时杀掉（W4 刚落盘）；工作区留下残留 `.lock-gemini` | ❌ |
@@ -68,13 +68,13 @@
 | 现象 | 修复 |
 |---|---|
 | ChatGPT 无额度 / 被禁 | `pipe.py` / `verify.py` 默认 `ALLOW_GPT=0`；`gpt` 阶段改走 Gemini，fenced Markdown + 自动去围栏；skill 铁律 10 写死 |
-| Gemini 输入上限 ~20K 字符 | `MAX_PROMPT=17500` 硬上限（outline/story 超限直接报错并提示压缩 notes）；`split_chunks(≤15.6K)` 自动分块 audit/webaudit；verify 分片 ≤15.6K（连提示词仍 < 17.5K）；outline ≤ ~1,100 词、story ≤ ~1,400 词 |
+| Gemini 输入上限 ~20K 字符 | `MAX_PROMPT=17500` 硬上限（outline/story 超限直接报错并提示压缩 notes）；`split_chunks(≤15.6K)` 自动分块 audit/webaudit；verify 分片 ≤15.6K（连提示词仍 < 17.5K）；outline ≤ ~1,100 词、story ≤ ~2,600 词 |
 | 菜单文本粘连 `Deeper analysisNeon` → `no menu item /Neon/` | `pipe.chat()` 选择器报错自动 `--no-model` 重发；文档写明 `picks: [/Neon/]` 与 `WEB_CHAT_JS` 覆盖法；SKILL 铁律 9 更新 |
 | `google.com/sorry` 限流（重试反而更糟） | `pipe.chat()` 识别 `/sorry/` 立即抛 `Gemini is rate-limited by Google ...`，不盲目重试、不换 GPT；文档写明冷却 30–60 分钟后续跑 |
 | 后台被杀留下 `.lock-gemini`，下次干等 90 分钟 | 锁目录写入 PID；下次运行发现 PID 已死自动回收（`stale lock ... reclaiming`）；退出容错 |
-| GLM 生 widget 太慢 | `widgets` 默认 GLM、单次超 `WIDGET_TIMEOUT`（默认 900s）或失败自动回退 DeepSeek-Flash；`WIDGET_MODEL=ds` 直用 DS；`q.js` 支持 `QODER_TIMEOUT` |
+| GLM 生 widget 太慢 | `widgets` 默认改走 DeepSeek-Flash；`WIDGET_MODEL=glm` 可先试 GLM，单次超 `WIDGET_TIMEOUT`（默认 900s）或失败自动回退 DS；`q.js` 支持 `QODER_TIMEOUT` |
 | Gemini 回复夹带 `Show code` / `Gemini said`（verify 分片里贴着 `NO ERRORS`） | `pipe.chat()` 落盘前 `clean_reply()` 清洗 |
-| story.md 20 KB 超目标但没人提醒 | `story()` 打印词数与字符数，超 1600 词打印 warning |
+| story.md 20 KB 超目标但没人提醒 | `story()` 打印词数与字符数，目标改为 ~2,600 词，超 2800 词打印 warning |
 | 页面自动请求 `/favicon.ico` → 控制台 404 噪声 | `templates/build.py`、`restyle.py`、`deploy_build.py` 的 `<head>` 加 `<link rel="icon" href="data:,">`；重跑 QA 后 consoleErrors 为空 |
 | verify 重审时旧分片产物被跳过 | 文档写明：改完先删 `work/verify/<key>.<i>*`（或换 `TAG`）再重跑 |
 | agent 后台长跑 2 小时被系统超时杀掉 | 文档写明：流水线按阶段分次跑；被杀后重跑同一条命令，已有产物自动跳过 |
@@ -105,9 +105,9 @@ Gemini 网页版调用（不含被限流/拒答重试、verify web 被掐掉的 
 - **主要浪费与处理**：
   1. picker 失效 + 等残留锁（15:51–16:05，~14 分钟）→ 已修：自动 `--no-model` 回退、死锁按 PID 回收。
   2. Google 限流（17:51–17:54 三次 NOT_READY）→ 已修：见 `/sorry` 立即停手；为省配额最后停掉了 verify web（差 1 阶段没闭环）。
-  3. GLM 空转 23 分钟 → 已加 `WIDGET_TIMEOUT`（默认 900 s）超时回退 DeepSeek；GLM 不稳时直接 `WIDGET_MODEL=ds`。
+  3. GLM 空转 23 分钟 → `widgets` 默认改走 DeepSeek-Flash（`WIDGET_MODEL=glm` 可先试 GLM，超 `WIDGET_TIMEOUT` 900 s 自动回退）。
   4. 分块偏保守：13K/12K 上限让同样的文本多拆了 3 次调用（PDF verify 3→2、web audit 4→3、web verify 4→3）→ 已把 audit/webaudit/verify 分块上限调到 **15.6K**（整条 prompt 仍 < 17.5K 硬上限），本样张 QA 调用 15→12 次（-20%，约省 3–4 分钟、~35K 输入字符）。
-  5. story 输出 19.9K 字符（~3,100 词）是 1,400 词目标的 2.2 倍，还把后续 webtext 的输入撑大 → 已加词数 warning（153 行起）；更诚实的做法是把 storyboard 目标放宽到 ~2,200 词或精简 widget spec 要求。
+  5. story 输出 19.9K 字符（~3,100 词）是当时 1,400 词目标的 2.2 倍 → 目标已放宽到 ~2,600 词，`story()` 打印词数字符数并在 >2,800 词时 warning。
   6. 每条 prompt 都重复固定上下文（webtext 每条都带 spine + guardrails[:3500]；sections 每条都带 diagram plan），合计约 30–40K 输入字符（总输入的 ~15%）；削减会牺牲一致性，暂留。
   7. 双审（audit + verify）占内容 QA 调用的全部（PDF 5 次 / Web 7 次，约占全部调用一半）——这是有意的质量门：audit 抓到 7 处真错、verify 又抓到 1 处，不建议砍。
 

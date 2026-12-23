@@ -65,7 +65,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 1. **Map（弱模型）**：`python chunk.py <ID> "<label>"` 切块生成 `p0k.txt`；并行 `node q.js ds work/<ID>/p0k.txt <workdir>` → `notes0k.md`（只写块内内容、引用 `USER #n`、中文讨论译英、不编造）。outline 阶段自动合并为 `work/<ID>/notes_all.md`。
 2. **注册**：写 `configs/<ID>.json`（`id/course/cdesc/topic/name/sub/L/tex/pages/words/secs/nfig/wsecs/wwords/nw/story/extra/deploy`）；`extra` 必须列出薄弱点（每个配 worked example）与官方考试约定（只写官方写明的）。
 3. **PDF**：`python pipe.py <ID> outline sections figs assemble audit fix`（Gemini 大纲 → Gemini 逐节写 LaTeX → DeepSeek 画 TikZ → tectonic 编译 → Gemini 分段审计（`pipe.py` 自动按 ≤15.6K 字符分块）→ Gemini 以 OLD/NEW 对做最小修复）。
-4. **Web**：`python pipe.py <ID> story webtext widgets build webaudit webfix`（Gemini 分镜（输入 = 精简 `outline.md` + `templates/design_rules.md`）→ Gemini 写 HTML → GLM 写 widget（很慢或超时会自动回退 DeepSeek-Flash；也可 `WIDGET_MODEL=ds` 直接用 DS）→ build → Gemini 分段审计 → Gemini 修复）。
+4. **Web**：`python pipe.py <ID> story webtext widgets build webaudit webfix`（Gemini 分镜（输入 = 精简 `outline.md` + `templates/design_rules.md`）→ Gemini 写 HTML → DeepSeek 写 widget（默认；`WIDGET_MODEL=glm` 先试 GLM，很慢或超时自动回退 DS）→ build → Gemini 分段审计 → Gemini 修复）。
 5. **独立二轮审核**：
    ```bash
    python verify.py pdf <key> work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
@@ -85,7 +85,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 2. **材料蒸馏**：读官方材料（可用 `node q.js ds` 分块提取辅助，但关键定义/定理/数字要自己对照原文）后写 `work/<ID>/notes00.md`——**必须是精炼 digest：≤ ~10K 字符（~1,500 词）**，因为 outline 阶段会把它整段发给 Gemini（17500 字符上限，超了 `pipe.py` 直接报错；详细长版可另存 `notes_full.md` 备查）；outline 阶段自动合并其他 `notes0?.md` 成 `notes_all.md`：考纲范围（来自 index / schedule / policies）、每个主题的定义/定理/算法/复杂度、worked numeric examples（逐步计算核对）、常见坑、官方考试规则（**只写官方写明的**；没写就说明未说明，不要编造 cheat sheet / 计算器规则）。每条标出处（Lec x / Disc x / HW x / policies）。
 3. **注册**：写 `configs/<ID>.json`（字段同上；`cdesc` 写课程名，`topic` 写主题，`extra` 写官方范围、重点、易错点、要排除的内容）。
 4. **生产**：同流程 C 的 3–7（PDF → Web → 二轮审核 → 组装 → 浏览器 QA）。门禁全过才算完成；未过就修，不嘴硬。
-5. **冷启动注意**：`outline.md` 要 ≤ ~1,100 词、`story.md` ≤ ~1,400 词（story 阶段会把 outline 整段发给 Gemini，总 prompt ≤ 17.5K）；不要照抄旧课程的标题/副标题/section 数（都在 `configs/<ID>.json` 与模板占位里）；先把 `templates/` 里旧课程名替换逻辑确认一遍（`pipe.py` 会自动替换 `web_header.md` / `widget_prompt.txt` / `build.py` 的占位串）；如果文本抽取里公式乱码，优先读讲义的渲染图而不是瞎猜。
+5. **冷启动注意**：`outline.md` 要 ≤ ~1,100 词、`story.md` ≤ ~2,600 词（story 阶段会把 outline 整段发给 Gemini，总 prompt ≤ 17.5K）；不要照抄旧课程的标题/副标题/section 数（都在 `configs/<ID>.json` 与模板占位里）；先把 `templates/` 里旧课程名替换逻辑确认一遍（`pipe.py` 会自动替换 `web_header.md` / `widget_prompt.txt` / `build.py` 的占位串）；如果文本抽取里公式乱码，优先读讲义的渲染图而不是瞎猜。
 
 ## 模型与工具路由（静态，改 `routing.json`）
 
@@ -96,7 +96,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 | 大纲/结构/叙事分镜/数学与内容审核 | **Gemini**（fenced Markdown 源格式） | `pipe.chat('gpt', …)` 自动改走 `web_chat.js send gemini <prompt> <out> --timeout 10 --delete`；输出在 ```markdown 代码块内，`pipe.py` 自动去围栏 |
 | 全部学生可见正文（每一句） | Gemini（Neon / Thinking / Chat） | 由 `pipe.chat()` 发出：`send gemini <prompt> <out> --timeout 10`（页面有 picker 会选 Neon；报 `no model picker` 自动加 `--no-model`）；输入 ≤ ~17.5K 字符，按 section 拆、只发精炼笔记不发 raw |
 | 分块笔记、LaTeX 修复、TikZ 图、文件杂活 | Qoder CLI DeepSeek-Flash | `node q.js ds <prompt-file> [workdir]` |
-| HTML 前端 / 交互 widget | Qoder CLI GLM-5.3-Flash（慢时回退 DeepSeek-Flash） | `node q.js glm <prompt-file> [workdir]`；拆小块、可并行；`WIDGET_MODEL=ds` 或 GLM 超时（默认 900s）自动改走 `q.js ds` |
+| HTML 前端 / 交互 widget | Qoder CLI DeepSeek-Flash（默认；GLM-5.3-Flash 可 `WIDGET_MODEL=glm` 先试） | `node q.js ds <prompt-file> [workdir]`；拆小块、可并行；`WIDGET_MODEL=glm` 时 GLM 超时（默认 900s）自动回退 `q.js ds` |
 | 调度、转发、浏览器测试、部署、终检 | 本地 Agent（Qoder/Claude） | 只做这些，不做重度写作 |
 
 - **只用 Gemini**：`pipe.py` / `verify.py` 的 `ALLOW_GPT` 默认 0，ChatGPT 永不被调用；`gpt` 阶段（outline/audit/story/webaudit）自动改走 Gemini，要求 `~~~markdown` 源格式并由 `pipe.py` 去围栏。

@@ -336,7 +336,7 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 | 大纲/结构/叙事分镜/数学审核 | Gemini（`pipe.py` 自动以 fenced Markdown 发出） |
 | **所有学生可见的最终文字** | Gemini（Neon / Thinking / Chat 模式） |
 | 分块笔记、LaTeX 修复、TikZ 图、杂活 | Qoder CLI DeepSeek-Flash（`node q.js ds`） |
-| 前端 HTML / 交互 widget | Qoder CLI GLM-5.3-Flash（`node q.js glm`），拆小块并行；太慢/超时自动回退 DeepSeek-Flash，或直接 `WIDGET_MODEL=ds` |
+| 前端 HTML / 交互 widget | Qoder CLI DeepSeek-Flash（默认，`node q.js ds`），拆小块并行；想先试 GLM-5.3-Flash 就 `WIDGET_MODEL=glm`，太慢/超时（900s）自动回退 DS |
 | 确定性任务 | 脚本（`hx.js` / `pipe.py` / `verify.py` / `deploy_build.py` / `check_page.cjs`） |
 
 **省访问的几个习惯**（网页版会限流）：
@@ -365,9 +365,9 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 - **`google.com/sorry` 限流** → 停手等 30–60 分钟再续跑；`pipe.chat()` 会直接抛清楚的限流错，不会傻重试；
 - **残留锁 `.lock-gemini`** → 被强杀的后台任务会留下锁；新版按 PID 自动回收死锁（也可确认无进程后手删 `.lock-*`）；
 - **别把整条流水线塞进一条后台命令跑超过 1 小时** → 分阶段跑（PDF 一段、verify 一段、Web 一段），被杀后重跑同一命令会跳过已完成产物；
-- **GLM 生 widget 极慢**（10+ 分钟/条）→ `WIDGET_MODEL=ds` 直接走 DeepSeek-Flash，或靠超时自动回退；
+- **widget 默认走 DeepSeek-Flash**（实测 GLM-5.3-Flash 10+ 分钟/条甚至 20 分钟无输出，DS 并发 3 约 24 分钟出齐 4 个且过审计/QA）→ 想试 GLM 设 `WIDGET_MODEL=glm`，单次超时（默认 900s）自动回退 DS；
 - **Gemini 回复夹带 `Show code` / `Gemini said`** → `pipe.chat()` 已自动清掉；
-- **story.md 超过 ~1,400 词** → `pipe.py` 会打印 warning，它会被整段塞进每条 webtext prompt，太长就精简 Guardrails；
+- **story.md 超过 ~2,600 词** → `pipe.py` 会打印 warning（原 1,400 词目标装不下 7 节分镜 + 4 个 widget 规格），它会被整段塞进每条 webtext prompt，太长就精简 Guardrails；
 - **widget 的审计边界** → `webaudit`/`verify web` 审 widget 的渲染可见文本 + 控件 + spec 数值验收用例（不把 JS 源码发给 Gemini）；行为正确性靠 `check_page.cjs` 的 `widgets_smoke`；若审计指出 widget 显示文本有错而 OLD/NEW 对不上（MISS），就手改 `W*.html` 后删掉那一片 verify 产物重审；
 - **不要用 GPT**：不要设 `ALLOW_GPT=1` / `NO_GPT=0`；ChatGPT 不可用不影响流程；
 - **Gemini 输入 > ~20K 字符会拒绝** → 按 section 拆、发精炼笔记；
@@ -385,7 +385,7 @@ node check_page.cjs deploy/cs170/graphs.html --pdf deploy/cs170/cs170-graphs.pdf
 - **输入太长会被拒** → 给 outline/story 设 17.5K 硬上限并直接报错，audit/verify 自动分块。
 - **后台任务被超时杀掉留下锁，下一轮干等** → 锁记 PID，死锁自动回收。
 - **发送太密被 Google 拦进 `google.com/sorry`** → 立刻停手等冷却，不循环重试。
-- **GLM 生 widget 太慢** → 自动回退 DeepSeek-Flash。
+- **GLM 生 widget 太慢** → `widgets` 默认改走 DeepSeek-Flash（`WIDGET_MODEL=glm` 可先试 GLM，超时自动回退）。
 - **Gemini 回复里混进 `Show code` / `Gemini said`** → 落盘前清洗。
 - **agent 亲自改了一句 LaTeX**（G5.2 上界收紧）→ 记在测试记录里：能走 `pipe.py fix` 就交给 Gemini，手工最小编辑只作兜底。
 - **闭环没闭上**（verify FAIL 要人接手、widget 不在审计里、QA 不点控件）→ 补了 `run_all.py`（verify 失败自动修→重审→组装→QA，最多 2 轮）、`webaudit`/`verify web` 纳入 widget 渲染文本/控件/规格（`wtext.cjs`）、`check_page.cjs` 增加 `widgets_smoke`（拉 range、点按钮不许报错且应重渲染）。

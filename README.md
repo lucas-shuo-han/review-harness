@@ -33,9 +33,9 @@
 - 页面改版让选模型正则失效（`Deeper analysisNeon`）→ 自动 `--no-model` 回退
 - 发送太密进 `google.com/sorry` → 立刻停手等冷却，不盲目重试、不换 GPT
 - 后台被杀留下 `.lock-gemini` → 锁记 PID，死锁自动回收
-- GLM 生 widget 太慢 → 超时自动回退 DeepSeek-Flash（`WIDGET_MODEL=ds` 可直用）
+- GLM 生 widget 太慢 → `widgets` 默认改走 DeepSeek-Flash（`WIDGET_MODEL=glm` 可先试 GLM，超时自动回退）
 - Gemini 回复夹带 `Show code` / `Gemini said` → 落盘前清洗
-- story 超 1,400 词没提醒 → 打印词数 warning；页面自动请求 favicon 404 → data-URI 消除
+- story 1,400 词目标不现实 → 目标放宽到 ~2,600 词并打印词数 warning；页面自动请求 favicon 404 → data-URI 消除
 - 闭环没闭上（verify FAIL 要人接手、widget 不在审计里、QA 不点控件）→ 新增 `run_all.py`（verify 失败自动修→重审→组装→浏览器 QA，默认最多 2 轮，退出码 0 才算过）、`webaudit`/`verify web` 纳入 widget 的渲染文本/控件/规格（`wtext.cjs`）、`check_page.cjs` 的 `widgets_smoke`（拉 range、点按钮不许报错）
 
 过程记录、时间线与样张说明见 `docs/TESTING.md` 与 `examples/cs170/`。

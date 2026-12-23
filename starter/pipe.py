@@ -363,10 +363,10 @@ Output the STORYBOARD only (Markdown, English, no prose, no cards/SVG/JSX):
 ## 1. Narrative spine — 5–8 sentences.
 ## 2. Section storyboard — {c['wsecs']} sections, each heading exactly "### S1. Title". For each: opening question; key results (formulas in LaTeX); sheet items and pitfalls absorbed; check-yourself question with answer; word budget (total about {c['wwords']}); widget hosted, if any.
 ## 3. Widgets — at most {c['nw']}, each heading exactly "### W1. Title". Each makes a relationship manipulable. Build spec for a small coding model working alone: purpose, the exact list of controls, exact formulas, what is drawn, initial state, what to notice, numeric acceptance cases, size (720px wide, at most 360px tall), no libraries.
-## 4. Guardrails — qualifications the writer must respect. Keep the whole storyboard under ~1,400 words.''')
+## 4. Guardrails — qualifications the writer must respect. Keep the whole storyboard under ~2,600 words (it must hold the spine, every section, and the full widget specs).''')
         o = chat('gpt', s.web / 'story_p.md', s.web / 'story.md', f'[{s.id}] web storyboard')
         wc = len(o.split()); print(f'storyboard: {wc} words, {len(o)} chars')
-        if wc > 1600: print(f'  warning: storyboard is over the ~1,400-word target; it is sent inside every webtext prompt (limit {MAX_PROMPT} chars) — trim it if a section prompt errors')
+        if wc > 2800: print(f'  warning: storyboard is over the ~2,600-word target; it is sent inside every webtext prompt (limit {MAX_PROMPT} chars) — trim it if a section prompt errors')
         print(*[l for l in o.split('\n') if re.match(r'#{2,3} ', l)], sep='\n')
 
     def _story(s):  # GPT sometimes uses # for the four parts
@@ -384,7 +384,7 @@ Output the STORYBOARD only (Markdown, English, no prose, no cards/SVG/JSX):
 
     def widgets(s):
         _, _, W, g = s._story(); t = rd(R / 'templates' / 'widget_prompt.txt').replace('%%COURSE%%', s.c['course'])
-        wm = os.environ.get('WIDGET_MODEL', 'glm')  # GLM can be very slow (10+ min/reply): WIDGET_MODEL=ds goes straight to DeepSeek
+        wm = os.environ.get('WIDGET_MODEL', 'ds')  # DeepSeek-Flash by default (reliable, passed audits/QA); WIDGET_MODEL=glm tries GLM-5.3-Flash first and falls back to ds after WIDGET_TIMEOUT
         wto = int(os.environ.get('WIDGET_TIMEOUT', '900')) * 1000
         def one(w):
             k = w[1]; wr(s.web / f'widgets/W{k}.spec.md', W[w] + '\n\n' + g)
