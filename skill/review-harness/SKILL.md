@@ -15,7 +15,7 @@ description: 个人复习知识资产 Harness（One Session, One Chat, One Archi
 4. **不要让建设工具取代学习**：期末临近时冻结 Harness 迭代；先覆盖（把书读薄），有时间才深化（把书读厚）。
 5. **deterministic 优先**：能用脚本做的，不调用模型；脚本 > 弱模型 > 强模型 > 专项模型；高价值知识必须能回查原文，不能只靠弱模型摘要。
 6. **Chat Thinks, Agent Executes**：教学设计与数学判断交给强模型；Agent 只做收集、调度、集成、测试、证据；最终学生可见文案由强 Chat 模型写（默认 Gemini；可换，见「泛化」），Agent 不自行发明。
-7. **发布前必须过审计门禁**：`work/verify/*.audit.md` 全部含 `NO ERRORS` 才可部署；报告证据，不声明成功。
+7. **发布前必须过审计门禁**：PDF 和 Web 本轮的所有分片都含 `NO ERRORS` 才可部署。只看各自当前 key 和 `TAG` 对应的结果。报告证据，不声明成功。
 8. **公开材料脱敏**：公开 Review Hub 不出现个人信息、私人对话、学习进度；把学生困惑写成通用 Pitfall；`USER #n` 引用只留在私人笔记。
 9. **省访问（防限流）**：网页版 Gemini 调用要贵在精——`web_chat.js check` 全程最多查一次；不做无意义的重试、轮询或重复审核；提示词按输入上限拆（Gemini ≤ ~17.5K 字符：`pipe.py` 自动分块 audit/webaudit，verify 分片 ≤ 15.6K，连提示词仍 < 17.5K）；只发精炼笔记/大纲，不发原始长文。**限流**：日志出现 `google.com/sorry` 就是 Google 已经拦了（人机验证），立刻停手等 30–60 分钟再续跑，不要循环重试、不要换 GPT；已完成产物会自动跳过。**选择器改版**：手工发若报 `no model picker` / `no menu item /Neon/`（菜单文本变成 `Deeper analysisNeon` 这类粘连形式），加 `--no-model` 重发（`pipe.py` / `verify.py` 会自动回退 `--no-model`；也可自备 `WEB_CHAT_JS` 把 picks 改成 `[/Neon/]`）。
 10. **不用 GPT（ChatGPT 无额度）**：所有「chat」一律走 Gemini——大纲、审计、分镜、verify 全部由 Gemini 回答（`pipe.chat('gpt', …)` 内部自动改走 Gemini，并以 `~~~markdown` 源格式返回、自动去围栏）。**永远不要设 `ALLOW_GPT=1` 或 `NO_GPT=0`**，除非用户明确说 ChatGPT 可以用了。（铁律 9–10 是作者环境的默认实现；换豆包专家模式 / Claude / 别的 Chat 或 Agent 时见「泛化」一节。）
@@ -68,10 +68,11 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
 4. **Web**：`python pipe.py <ID> story webtext widgets build webaudit webfix`（Gemini 分镜（输入 = 精简 `outline.md` + `templates/design_rules.md`）→ Gemini 写 HTML → DeepSeek 写 widget（默认；`WIDGET_MODEL=glm` 先试 GLM，很慢或超时自动回退 DS）→ build → Gemini 分段审计 → Gemini 修复）。
 5. **独立二轮审核**：
    ```bash
-   python verify.py pdf <key> work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
-   python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
+   python verify.py pdf <ID>-PDF work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
+   python verify.py web <ID>-WEB <ID> <n_sections> --topic "<course topic>"
    ```
-   `work/verify/<key>*.audit.md` 必须全部 `NO ERRORS`（`SITE=gemini`，Gemini-only；可选 `TAG`）。`webaudit` / `verify web` 会带上各 widget 的渲染文本、控件与 spec（不含 JS），一并审计。
+   PDF 和 Web 使用不同的 key，避免审稿记录互相覆盖。旧版脚本还可能误用同一路径下的审稿结果。改稿后如需保留旧记录，可换用新的 `TAG` 或 key 再审。
+   PDF 和 Web 各自本轮的每个分片 `work/verify/<key>.<i>[TAG].audit.md` 都必须含 `NO ERRORS`（`SITE=gemini`，Gemini-only，可选 `TAG`）。`webaudit` / `verify web` 会带上各 widget 的渲染文本、控件与 spec（不含 JS），一并审计。
    **一键闭环**：`python run_all.py <ID> all`（或 `pdf` / `web` 分段）按序跑完整条流水线；verify 失败时自动收集失败分片 → Gemini 修复 → 重编译/重建 → 删旧分片 → 重审（`--max-rounds`，默认 2 轮）→ `deploy_build.py` → `check_page.cjs`；退出码 0 才表示全部门禁通过，中途被杀重跑同一命令即可续跑。
 6. **组装**：`python deploy_build.py` 读取 `configs/*.json` 里有 `deploy` 块的条目 → `deploy/<course>/<slug>.html`、`<course>-<slug>.pdf`、`index.html`。
 7. **真实浏览器 QA**：`node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots <dir> --json <out.json>`（字体/ MathJax / question-first 揭示 / 390px 溢出 / JS 错误 / PDF 大小 / widget 冒烟：逐个拉 range、点按钮不报错且重渲染），必须全 PASS。

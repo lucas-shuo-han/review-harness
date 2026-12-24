@@ -74,8 +74,8 @@ stateDiagram-v2
 ## 二轮审稿与一键闭环（`verify.py` / `run_all.py`）
 
 ```bash
-python verify.py pdf <key> work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<topic>"
-python verify.py web <key> <ID> <n_sections> --topic "<topic>"
+python verify.py pdf <ID>-PDF work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<topic>"
+python verify.py web <ID>-WEB <ID> <n_sections> --topic "<topic>"
 python run_all.py <ID> [all|pdf|web] [--max-rounds 2] [--no-deploy]
 ```
 
