@@ -20,6 +20,7 @@ import sys
 import time
 
 import pipe
+import verify
 
 R = pipe.R
 V = R / 'work' / 'verify'
@@ -37,22 +38,6 @@ def sh(cmd, cwd=R):
 
 def verify_key(p, kind):
     return f'{p.id}-{"PDF" if kind == "pdf" else "WEB"}'
-
-
-def verify_cmd(p, kind, topic):
-    key = verify_key(p, kind)
-    if kind == 'pdf':
-        return [PY, 'verify.py', 'pdf', key, f'work/{p.id}/tex/{p.c["tex"]}.tex', '--figs', f'work/{p.id}/tex/figs', '--topic', topic]
-    return [PY, 'verify.py', 'web', key, p.id, str(len(p._story()[1])), '--topic', topic]
-
-
-def failed_chunks(key):
-    out = []
-    for f in sorted(V.glob(f'{key}.*.audit.md')):
-        try: t = pipe.rd(f)
-        except OSError: continue
-        if 'NO ERRORS' not in t: out.append((f, t))
-    return out
 
 
 def apply_fixes(p, kind, key, findings, rnd):
@@ -74,12 +59,19 @@ def apply_fixes(p, kind, key, findings, rnd):
 def verify_loop(p, kind, topic, max_rounds):
     key = verify_key(p, kind)
     for rnd in range(max_rounds + 1):
-        rc, out = sh(verify_cmd(p, kind, topic))
-        say(f'verify {kind} round {rnd}: rc={rc}')
-        print(out[-1400:])
-        if rc == 0 and 'GATE PASS' in out:
+        say(f'verify {kind} round {rnd}')
+        try:
+            if kind == 'pdf':
+                text = verify.pdf(f'work/{p.id}/tex/{p.c["tex"]}.tex', f'work/{p.id}/tex/figs')
+            else:
+                text = verify.web(p.id, len(p._story()[1]))
+            ok, results = verify.audit(kind, key, text, topic)
+        except (OSError, RuntimeError) as e:
+            say('verify stopped:', e)
+            return False
+        if ok:
             return True
-        bad = failed_chunks(key)
+        bad = [(f, t) for f, t in results if not verify.passed(t)]
         if not bad:
             say('verify failed but no failing chunk file was found — see output above'); return False
         if rnd == max_rounds:
@@ -93,10 +85,8 @@ def verify_loop(p, kind, topic, max_rounds):
             return False
         say(f'auto-fix round {rnd}: {len(items)} finding(s) from {[f.name for f, _ in bad]}')
         apply_fixes(p, kind, key, items, rnd)
-        for f, _ in bad:  # stale failing chunk outputs must go, otherwise pipe.chat reuses them
-            for x in (f, f.with_suffix('.raw'), f.with_suffix('.log')):
-                try: x.unlink()
-                except OSError: pass
+        for f, _ in bad:  # Force a fresh verdict even if a replacement missed.
+            verify.cache_stamp(f).unlink(missing_ok=True)
     return False
 
 
