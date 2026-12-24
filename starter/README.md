@@ -42,13 +42,15 @@ Notes:
 - `notes0?.md` (up to 10 chunks, keep the digest compact: <= ~10K chars) are merged into `work/<ID>/notes_all.md` by `pipe.py outline`.
 - **Gemini only**: `pipe.py` / `verify.py` never call ChatGPT (`ALLOW_GPT` defaults to 0); `gpt`-stage prompts (outline/audit/story/webaudit) are sent to Gemini as fenced Markdown and unfenced automatically.
 - Gemini input limit ~20K chars: outline/story prompts are capped at 17.5K (the script raises if exceeded), audit/webaudit are auto-chunked at <=15.6K, verify chunks at <=15.6K (full prompt stays under 17.5K).
-- `pipe.chat()` reuses any non-empty output file and never re-sends it.
+- `pipe.chat()` normally reuses output files larger than five bytes. Second-pass verification checks the cache separately.
 - Gemini requests pick Neon when the mode picker exists and fall back to `--no-model` otherwise (`pipe.chat()` handles this; the picker regex in your `web_chat.js` may need `[/Neon/]` after Gemini UI changes).
 - **Rate limit**: when Google answers with `google.com/sorry`, `pipe.chat()` raises a clear "rate-limited" error instead of retrying blindly — wait 30–60+ min, then rerun the same command (finished outputs are skipped). Never switch to GPT.
 - **Stale locks**: `.lock-<site>` holds the owner PID; a lock left by a killed/timed-out run is reclaimed automatically on the next run.
 - Gemini replies lose UI labels (`Show code`, `Gemini said`) before saving.
 - **Widgets**: DeepSeek-Flash by default (`WIDGET_MODEL=ds`); set `WIDGET_MODEL=glm` to try GLM-5.3-Flash first — if GLM fails or exceeds `WIDGET_TIMEOUT` seconds (default 900) the widget is regenerated with DeepSeek-Flash. `QODER_TIMEOUT` (ms) caps a single `q.js` call.
-- `verify.py` chunks Gemini input at <=15.6K chars (prompts stay under 17.5K; the web model refuses ~20K+) and prints `GATE PASS/FAIL`; delete a chunk's old `work/verify/<key>.<i>*.audit.md` before re-auditing it (`run_all.py` does this automatically after applying fixes).
+- `verify.py` prints `GATE PASS` only for a nonempty set of chunks whose replies each equal `NO ERRORS` after trimming whitespace. Extra text fails the gate.
+- A cached reply must match the mode, effective site and full prompt recorded by the chunk's `.audit.sha256` digest. Legacy results without a digest are rechecked on first use. Rerun after edits without deleting files, or use a fresh `TAG` to force a new audit.
+- `run_all.py` takes findings only from the current verification round. After applying fixes it removes only the failed chunks' digests. Run the offline regression tests from `starter/` with `python -m unittest discover -s tests`.
 - `webaudit` / `verify.py web` audit the article HTML **and** each widget's initial rendered text, control inventory and spec/numeric acceptance cases (rendered by `wtext.cjs`); widget JS source is not sent to the auditor — behaviour is covered by `check_page.cjs`'s `widgets_smoke` (ranges to min/mid/max, click buttons, must not throw and should re-render).
 - Run long pipelines stage by stage (PDF, verify, Web) rather than one giant background command; a killed run resumes cleanly because finished outputs are skipped.
 - `story.md` over ~2,800 words triggers a warning (it is embedded in every webtext prompt; keep it under ~2,600).

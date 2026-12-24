@@ -79,9 +79,10 @@ python verify.py web <key> <ID> <n_sections> --topic "<topic>"
 python run_all.py <ID> [all|pdf|web] [--max-rounds 2] [--no-deploy]
 ```
 
-- 门禁：`work/verify/<key>.*.audit.md` 全部含 `NO ERRORS` → 打印 `GATE PASS`，退出码 0；否则 `GATE FAIL`。
-- `verify.py` 分片 ≤15.6K（整条 prompt < 17.5K）；`TAG` 可换分片后缀；改了源文件要先删失败分片的旧产物 `work/verify/<key>.<i>*`（`run_all.py` 自动做）。
-- `run_all.py`：按序跑阶段 → `verify` → 失败时收集失败分片里的 `### A/B` 条目 → `vfix<r>_` OLD/NEW 修复 → 重编译 / 重建 → 删失败分片旧产物 → 重审（默认最多再 2 轮）→ `deploy_build.py` → `check_page.cjs`；`--no-deploy` 跳过最后两步；退出码 0 才算全过。所有已完成产物被 `pipe.chat()` 缓存跳过，可断点续跑。
+- 本轮至少有一个分片，且每片回复去掉首尾空白后恰好为 `NO ERRORS`，才打印 `GATE PASS` 并以 0 退出。带有其他文字的回复无法通过。
+- `verify.py` 仅在模式、实际站点、完整提示和回复与 `work/verify/<key>.<i>[TAG].audit.sha256` 中的摘要匹配时复用非空回复。旧缓存缺少摘要，升级后首次运行会重审。改稿后直接重跑即可，换用新 `TAG` 可保留旧记录并强制重审。
+- `run_all.py` 仅收集本轮失败分片的 `### A/B` 条目。完成 OLD/NEW 修复并重编译或重建后，只删除失败分片的摘要，保留原回复直到重审成功返回。默认最多再审 2 轮。部署和浏览器验收可用 `--no-deploy` 跳过。
+- 在 `starter/` 下运行 `python -m unittest discover -s tests` 可离线检查复审和自动修复流程。
 
 ```mermaid
 flowchart TB
@@ -104,8 +105,8 @@ flowchart TB
 
     VP{{"verify.py pdf<br/>GATE ?"}}:::gate
     VW{{"verify.py web<br/>GATE ?"}}:::gate
-    FP["自动修复（≤2 轮）<br/>findings → 改 tex<br/>tectonic 重编译<br/>删失败分片旧产物"]:::fix
-    FW["自动修复（≤2 轮）<br/>findings → 改 S*.out / W*.html<br/>重建<br/>删失败分片旧产物"]:::fix
+    FP["自动修复（≤2 轮）<br/>findings → 改 tex<br/>tectonic 重编译<br/>删除失败分片摘要"]:::fix
+    FW["自动修复（≤2 轮）<br/>findings → 改 S*.out / W*.html<br/>重建<br/>删除失败分片摘要"]:::fix
     QA["check_page.cjs<br/>Times New Roman · MathJax · question-first 揭示<br/>390px 溢出 · PDF 健在 · widget 冒烟"]:::qa
     PUB["deploy_build.py<br/>deploy/&lt;course&gt;/"]:::pub
     DONE(("exit 0<br/>全部门禁通过")):::pub
@@ -151,5 +152,5 @@ Times New Roman 字体、`mjx-container` > 0 且无残留 `$`、`.beat` ≥ 3、
 - `widgets` 默认 `WIDGET_MODEL=ds`（GLM 实测慢且可能无输出）；`WIDGET_MODEL=glm` 先试 GLM，超时或失败自动回退 `ds`。
 - `story.md` 超过 ~2,800 词会打印 warning；它会被塞进每条 webtext prompt，总 prompt 必须 < 17.5K。
 - `audit` / `webaudit` 的输出是 `### A1.`（确定错误）/ `### B1.`（值得修正）/ `### F1.`（图）；无错必须精确写 `NO ERRORS`。
-- 失败分片里没有结构化条目（拒答 / 格式坏）时 `run_all.py` 停止并提示手工检查；删掉该分片旧产物再跑。
+- 若本轮失败分片均无结构化条目（拒答或格式错误），`run_all.py` 会停止。手工检查后，删除对应的 `.audit.sha256` 再跑即可。
 - 测试记录与性能账本：`docs/TESTING.md`（CS170 试跑 27 次 Gemini 调用 / ~209K 输入 / ~87K 输出；本地时间主要在 widgets ~47 分钟、TikZ ~6 分钟；确定性步骤 <30 s）。
