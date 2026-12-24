@@ -25,8 +25,8 @@ python extract_pdf.py <source_dir> work/<ID>/src_txt        # cold start: offici
 # (raw-chat path instead: cp raw/<ID>.md raw/ && python chunk.py <ID> "<label>" && node q.js ds work/<ID>/p00.txt work/<ID>)
 python pipe.py <ID> outline sections figs assemble audit fix
 python pipe.py <ID> story webtext widgets build webaudit webfix
-python verify.py pdf <key> work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
-python verify.py web <key> <ID> <n_sections> --topic "<course topic>"
+python verify.py pdf <ID>-PDF work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
+python verify.py web <ID>-WEB <ID> <n_sections> --topic "<course topic>"
 python deploy_build.py
 node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots shots/ --json qa.json
 
@@ -36,6 +36,7 @@ python run_all.py <ID> all        # or: pdf | web   [--max-rounds 2] [--no-deplo
 
 Notes:
 
+- Use separate keys for PDF and Web. With the same key and `TAG`, `verify.py` reuses cached results by chunk number across both modes. After manual edits, use a fresh `TAG` or key.
 - **Pluggable roles** (full contract: `skill/review-harness/references/pipeline.md` §11): the pipeline only depends on three roles — a *strong chat* (default Gemini web via `WEB_CHAT_JS`), a *local model* (default Qoder CLI via `q.js`), and a *coding agent* (any agent that can run these scripts, e.g. Qoder, Claude Code, Codex, Cursor…). `hx.js` is optional (only for dispatching/archiving ChatGPT sessions).
 - **Chat adapter**: `WEB_CHAT_JS` = any script implementing `node <adapter> send <site> <prompt-file> <out-file> --timeout <min> [--title t | --delete] [--no-model]` that writes the reply to `<out-file>` and prints a line containing `SAVED`. Swap in 豆包专家模式 / Claude / any API without touching `pipe.py`; ignore `site` or route on it (`gemini` = prose/audit lane, `gpt` = structured-Markdown lane). Prompt-size limits (`MAX_PROMPT`, chunk 15600) are tuned for Gemini's ~20K input cap — adjust for other models.
 - **Local model**: `node q.js <lane> <prompt-file> [workdir]` prints the answer to stdout. Lanes `ds` → `QODER_MODEL_DS` (default `DeepSeek-Flash`), `glm` → `QODER_MODEL_GLM` (default `GLM-5.3-Flash`); any other lane name is passed through as a model id. `QODERCLICN` overrides the CLI binary, `QODER_TIMEOUT` (ms) the timeout — rewrite `q.js` as a tiny wrapper for any other CLI.
