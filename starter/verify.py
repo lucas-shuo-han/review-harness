@@ -34,6 +34,8 @@ RULE = """Report ONLY statements, formulas, numbers, code, figure or widget cont
 
 def web(work_id, n):
     t = '\n'.join(pipe.block(pipe.rd(pipe.R / f'work/{work_id}/web/gem/S{k}.out.md'), 'html') for k in range(1, n + 1))
+    if not t.strip():
+        return ''
     wdir = pipe.R / f'work/{work_id}/web/widgets'
     wt = pipe.widget_text(wdir) if wdir.exists() else ''
     if wt: t += '\n\n=== WIDGETS (each: rendered visible text at load, control inventory, then its SPEC with numeric acceptance cases; JS source not shown) ===' + wt
@@ -42,6 +44,8 @@ def web(work_id, n):
 
 def pdf(rel_tex, rel_figs=None):
     t = pipe.rd(pipe.R / rel_tex)
+    if not t.strip():
+        return ''
     if rel_figs:
         t += '\n=== FIGURES ===\n' + '\n'.join('--- ' + p.name + '\n' + pipe.rd(p) for p in sorted((pipe.R / rel_figs).glob('D*.tex')))
     return t
@@ -55,8 +59,12 @@ def passed(reply):
     return reply.strip() == 'NO ERRORS'
 
 
+def cache_stamp(out):
+    return out.with_suffix('.sha256')
+
+
 def audit_chunk(mode, site, prompt, src, out):
-    stamp = out.with_suffix('.sha256')
+    stamp = cache_stamp(out)
 
     def digest(reply):
         data = json.dumps([mode, site, prompt, reply]).encode('utf8')

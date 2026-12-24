@@ -88,6 +88,19 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(self.send.call_count, 3)
         self.assertEqual(pipe.rd(self.v / 'S.0.audit.md'), 'NO ERRORS')
 
+    def test_figures_cannot_pass_a_blank_sheet(self):
+        pipe.wr(self.tex, '  \n')
+        pipe.wr(pipe.R / 'figs/D1.tex', 'graph')
+        self.assertEqual(verify.main(['pdf', 'S', 'sheet.tex', '--figs', 'figs']), 1)
+        self.send.assert_not_called()
+
+    def test_widgets_cannot_pass_a_blank_article(self):
+        pipe.wr(pipe.R / 'work/S/web/gem/S1.out.md', '  \n')
+        pipe.wr(pipe.R / 'work/S/web/widgets/W1.html', '<button>Next</button>')
+        with patch.object(pipe, 'widget_text', return_value='Next'):
+            self.assertEqual(self.audit('web'), 1)
+        self.send.assert_not_called()
+
     def test_gate_requires_exact_verdict_and_nonempty_input(self):
         self.reply = '  NO ERRORS  \n'
         self.assertEqual(self.audit(), 0)

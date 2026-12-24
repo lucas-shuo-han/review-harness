@@ -86,7 +86,7 @@ def verify_loop(p, kind, topic, max_rounds):
         say(f'auto-fix round {rnd}: {len(items)} finding(s) from {[f.name for f, _ in bad]}')
         apply_fixes(p, kind, key, items, rnd)
         for f, _ in bad:  # Force a fresh verdict even if a replacement missed.
-            f.with_suffix('.sha256').unlink(missing_ok=True)
+            verify.cache_stamp(f).unlink(missing_ok=True)
     return False
 
 
