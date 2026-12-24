@@ -127,6 +127,14 @@ flowchart TB
 
 ## 泛化与替换（契约）
 
+### 流水线续跑
+
+首次升级后，无 `.cache` 凭证的旧产物会重新生成，可能消耗模型额度。删除某个输出旁的 `.cache` 即可强制刷新该项。图和控件的凭证分别在 `ds_figs.log.cache` 和 `widgets/log<k>.txt.cache`。提示词、实际站点、回复格式、适配器脚本或本地模型配置变更会触发对应请求重发。图和控件还会检查规格与必需文件。
+
+相同输入下，大纲、分镜、章节、组装后的 TeX、图和控件保留人工修改及自动修订。输入变化需要替换时，上一版保存在同名文件加 `.previous` 的副本中，仅保留最近一次。审稿结论和修复建议还须与缓存的原始回复一致，改写后会重新请求。
+
+### 适配器
+
 - **强 Chat**：`WEB_CHAT_JS` 指向适配器，`node <adapter> send <site> <prompt-file> <out-file> --timeout <min> [--title t | --delete] [--no-model]` → 回复写入 `<out-file>`，stdout 打印含 `SAVED` 的行。`site`：`gemini` = 正文 / 审计通道；`gpt` = 结构化 Markdown 通道（`ALLOW_GPT` 默认 0 时 `pipe` 把两者都路由到 `gemini`，并在 prompt 后要求 `~~~markdown` 围栏，`unfence()` 自动剥）。完整契约：`skill/review-harness/references/pipeline.md` §11。
 - **本地模型**：`node q.js <lane> <prompt-file> [workdir]` → stdout 输出答案。env：`QODERCLICN`（CLI 可执行文件，默认 `~/.qoder-cn/bin/qoderclicn/qoderclicn.exe`）、`QODER_MODEL_DS`（默认 `DeepSeek-Flash`）、`QODER_MODEL_GLM`（默认 `GLM-5.3-Flash`；其它 lane 名原样作为模型 id 透传）、`QODER_TIMEOUT`（ms，默认 1800000）、`WIDGET_MODEL`（默认 `ds`）、`WIDGET_TIMEOUT`（s，默认 900）。
 - **调度 Agent**：任何能读文件、跑命令、看截图的 agent。Qoder 放 `~/.qoder-cn/skills/review-harness/`；Claude Code 放 `~/.claude/skills/review-harness/`；其它在 `AGENTS.md`（或 rules）里指向 `SKILL.md`。`hx.js` 仅归档 ChatGPT 会话时需要。

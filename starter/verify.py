@@ -38,7 +38,7 @@ def web(work_id, n):
 def pdf(rel_tex, rel_figs=None):
     t = pipe.rd(pipe.R / rel_tex)
     if rel_figs:
-        t += '\n=== FIGURES ===\n' + '\n'.join('--- ' + p.name + '\n' + pipe.rd(p) for p in sorted((pipe.R / rel_figs).glob('D*.tex')))
+        t += '\n=== FIGURES ===\n' + '\n'.join('--- ' + p.name + '\n' + pipe.rd(p) for p in pipe.active_figures(t, pipe.R / rel_figs))
     return t
 
 

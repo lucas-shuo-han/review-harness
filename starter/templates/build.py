@@ -2,11 +2,13 @@
 """Assemble page.html from gem/S{k}.out.md sections and widgets/Wk.html."""
 from pathlib import Path
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parent
 GEM = ROOT / "gem"
 WIDGETS = ROOT / "widgets"
-OUT = ROOT / "page.html"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "page.html"
+PLANNED = %%WIDGETS%%
 
 TITLE = "%%TITLE%%"
 SUBTITLE = "%%SUBTITLE%%"
@@ -58,7 +60,6 @@ section > pre, aside pre, details pre { background: #f6f8fa; border: 1px solid #
 pre code { font-size: 1em; }
 code { overflow-wrap: anywhere; }
 .widget { margin: 20px 0; }
-.widget-pending { margin: 0; font-size: 14px; color: #999; font-style: italic; }
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
 @media (max-width: 640px) { mjx-container:not([display="true"]) { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; } }
 @media (max-width: 640px) {
@@ -164,40 +165,32 @@ def extract_section(path):
 
 
 def replace_slots(html):
-    stats = {"filled": 0, "pending": 0}
-
     def sub(match):
         wid = match.group(1)
+        if wid not in PLANNED:
+            raise ValueError(f"Widget {wid} is absent from the current storyboard")
         widget_path = WIDGETS / (wid + ".html")
-        if widget_path.is_file():
-            inner = widget_path.read_text(encoding="utf-8", errors="replace")
-            stats["filled"] += 1
-            return '<div class="widget" data-widget="%s">\n%s\n</div>' % (wid, inner)
-        stats["pending"] += 1
-        return (
-            '<div class="widget-slot" data-widget="%s">'
-            '<p class="widget-pending">Widget %s pending.</p></div>'
-        ) % (wid, wid)
+        inner = widget_path.read_text(encoding="utf-8", errors="replace")
+        if not inner.strip():
+            raise ValueError(f"Empty widget: {widget_path}")
+        return '<div class="widget" data-widget="%s">\n%s\n</div>' % (wid, inner)
 
-    return SLOT_RE.sub(sub, html), stats
+    return SLOT_RE.subn(sub, html)
 
 
 def build():
     sections = []
-    totals = {"filled": 0, "pending": 0}
+    filled = 0
     found = []
     for k in range(1, %%NSEC%% + 1):
         path = GEM / ("S%d.out.md" % k)
-        if not path.is_file():
-            continue
         section = extract_section(path)
         if not section.strip():
-            continue
-        section, stats = replace_slots(section)
+            raise ValueError(f"Empty section: {path}")
+        section, count = replace_slots(section)
         sections.append(section.strip())
         found.append(k)
-        totals["filled"] += stats["filled"]
-        totals["pending"] += stats["pending"]
+        filled += count
 
     body = "\n".join(sections)
     page = "".join([
@@ -217,8 +210,7 @@ def build():
         "</body>\n</html>\n",
     ])
     OUT.write_text(page, encoding="utf-8")
-    print("page.html written: sections=%s widgets_filled=%d widgets_pending=%d"
-          % (found or "none", totals["filled"], totals["pending"]))
+    print("page.html written: sections=%s widgets_filled=%d" % (found, filled))
 
 
 if __name__ == "__main__":

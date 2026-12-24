@@ -34,6 +34,12 @@ node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<
 python run_all.py <ID> all        # or: pdf | web   [--max-rounds 2] [--no-deploy]
 ```
 
+### Resuming a run
+
+Old outputs without a matching `.cache` file are regenerated on the first run after upgrading. The cache follows prompt content, effective site, reply format and adapter scripts. Qoder also checks the model configuration, specifications and required assets. To force a refresh, remove the output's `.cache` file (`ds_figs.log.cache` for diagrams or `widgets/log<k>.txt.cache` for a widget).
+
+When inputs match, edits to outlines, storyboards, section drafts, assembled TeX, figures and widgets survive reruns. A refresh saves one prior version as `.previous`. Audit and fix responses must still match the original reply.
+
 Notes:
 
 - **Pluggable roles** (full contract: `skill/review-harness/references/pipeline.md` §11): the pipeline only depends on three roles — a *strong chat* (default Gemini web via `WEB_CHAT_JS`), a *local model* (default Qoder CLI via `q.js`), and a *coding agent* (any agent that can run these scripts, e.g. Qoder, Claude Code, Codex, Cursor…). `hx.js` is optional (only for dispatching/archiving ChatGPT sessions).
@@ -42,7 +48,7 @@ Notes:
 - `notes0?.md` (up to 10 chunks, keep the digest compact: <= ~10K chars) are merged into `work/<ID>/notes_all.md` by `pipe.py outline`.
 - **Gemini only**: `pipe.py` / `verify.py` never call ChatGPT (`ALLOW_GPT` defaults to 0); `gpt`-stage prompts (outline/audit/story/webaudit) are sent to Gemini as fenced Markdown and unfenced automatically.
 - Gemini input limit ~20K chars: outline/story prompts are capped at 17.5K (the script raises if exceeded), audit/webaudit are auto-chunked at <=15.6K, verify chunks at <=15.6K (full prompt stays under 17.5K).
-- `pipe.chat()` reuses any non-empty output file and never re-sends it.
+- `pipe.chat()` checks cached responses before sending a request.
 - Gemini requests pick Neon when the mode picker exists and fall back to `--no-model` otherwise (`pipe.chat()` handles this; the picker regex in your `web_chat.js` may need `[/Neon/]` after Gemini UI changes).
 - **Rate limit**: when Google answers with `google.com/sorry`, `pipe.chat()` raises a clear "rate-limited" error instead of retrying blindly — wait 30–60+ min, then rerun the same command (finished outputs are skipped). Never switch to GPT.
 - **Stale locks**: `.lock-<site>` holds the owner PID; a lock left by a killed/timed-out run is reclaimed automatically on the next run.
@@ -54,3 +60,9 @@ Notes:
 - `story.md` over ~2,800 words triggers a warning (it is embedded in every webtext prompt; keep it under ~2,600).
 
 Requires (defaults; each is replaceable): Python 3 with PyMuPDF + BeautifulSoup; Node + Playwright/puppeteer + a Chromium executable (`CHROME_EXE`, `PLAYWRIGHT_PATH` override the defaults); tectonic (`TECTONIC`, `TECTONIC_CACHE_DIR`); a chat adapter on `WEB_CHAT_JS` (default: a dedicated Chrome on CDP 9222 signed in to gemini.google.com with `web_chat.js`, plus chatgpt.com for the optional `hx.js` dispatch/archive); a local-model CLI behind `q.js` (default: Qoder CLI, `QODERCLICN`).
+
+### Deployment checks
+
+Run `python deploy_build.py --require-id <ID>` to require one specific session in the build. Its ID must be unique and both the source page and PDF must exist and be nonempty. Other unbuilt sessions (including the example) are skipped. Two buildable sessions cannot share an output path. Without `--require-id`, a previous deployment with missing inputs and no current producer causes an error.
+
+For a session with a `deploy` block, `run_all.py` checks the deployment settings against the original session before building. Its inputs must match `work/<ID>/web/page.html` and `work/<ID>/tex/<tex>.pdf` byte for byte. Standalone builds accept custom sources. Browser QA requires a fresh passing `work/<ID>/qa.json` for the deployed page and a zero exit code. Omitting the block or passing `--no-deploy` skips both steps. Run `python -m unittest discover -s tests -p test_deploy.py` from `starter/` for offline checks.
