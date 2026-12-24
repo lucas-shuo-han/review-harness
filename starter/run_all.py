@@ -11,9 +11,11 @@ Usage:
         -> deploy_build.py -> check_page.cjs (real-browser QA)
   --no-deploy : skip deploy_build.py and check_page.cjs
 
-Finished outputs are reused (pipe.chat), so rerunning the same command resumes where it stopped.
+Rerunning can reuse cached model replies. Deployment and browser QA run again.
 Exit code 0 only when every gate passed (GATE PASS, and QA PASS when deployed).
 """
+import filecmp
+import json
 import re
 import subprocess
 import sys
@@ -61,7 +63,7 @@ def apply_fixes(p, kind, key, findings, rnd):
         files = [p.W / f'tex/{p.c["tex"]}.tex']
         what, lang = f'a {p.c["course"]} LaTeX review sheet', 'LaTeX'
     else:
-        wfiles = sorted((q for q in (p.web / 'widgets').glob('W*.html') if re.fullmatch(r'W\d+\.html', q.name)), key=lambda q: int(re.sub(r'\D', '', q.stem) or 0))
+        wfiles = pipe.active_widgets(p.web / 'widgets')
         pre = str(p.web / f'gem/vfix{rnd}_')
         files = [p.web / f'gem/S{x[5]}.out.md' for x in p._story()[1]] + wfiles
         what, lang = f'a {p.c["course"]} web review page', 'HTML with TeX math'
@@ -101,19 +103,35 @@ def verify_loop(p, kind, topic, max_rounds):
 
 
 def deploy_and_qa(p):
-    d = p.c.get('deploy')
-    if not d:
+    if 'deploy' not in p.c:
         say('no "deploy" block in config — skipping deploy / browser QA'); return True
-    rc, out = sh([PY, 'deploy_build.py'])
-    print(out[-800:])
-    if rc != 0:
-        say('deploy_build.py failed'); return False
-    page = f"deploy/{d['course']}/{d['slug']}.html"
-    pdf = f"deploy/{d['course']}/{d['course']}-{d['slug']}.pdf"
-    rc, out = sh(['node', 'check_page.cjs', page, '--pdf', pdf, '--shots', f"shots/{d['slug']}", '--json', f'work/{p.id}/qa.json'])
-    say('check_page.cjs rc', rc)
-    print(out[-1200:])
-    return rc == 0
+    import deploy_build
+    d = p.c['deploy']
+    report = R / 'work' / p.id / 'qa.json'
+    try:
+        report.unlink(missing_ok=True)
+        if not isinstance(d, dict) or not p.c.get('tex'):
+            raise ValueError('invalid deploy or tex configuration')
+        for key, current in [('page', p.web / 'page.html'), ('pdf', p.W / 'tex' / f"{p.c['tex']}.pdf")]:
+            if not isinstance(d.get(key), str):
+                raise ValueError(f'missing deploy.{key}')
+            source = R / d[key]
+            if source != current and not filecmp.cmp(source, current, shallow=False):
+                raise ValueError(f'deploy.{key} does not match {current}')
+        deploy_build.build(require_id=p.id, expected=d)
+        page = R / 'deploy' / d['course'] / f"{d['slug']}.html"
+        pdf = page.with_name(f"{d['course']}-{d['slug']}.pdf")
+        rc, out = sh(['node', 'check_page.cjs', str(page), '--pdf', str(pdf),
+                      '--shots', f"shots/{d['slug']}", '--json', str(report)])
+        say('check_page.cjs rc', rc)
+        print(out[-1200:])
+        if rc:
+            return False
+        result = json.loads(pipe.rd(report))
+        return isinstance(result, dict) and result.get('pass') is True and result.get('page') == str(page)
+    except (OSError, ValueError) as exc:
+        say('deploy / QA failed:', exc)
+        return False
 
 
 def main(argv):
