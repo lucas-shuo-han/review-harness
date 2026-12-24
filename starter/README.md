@@ -42,7 +42,7 @@ Notes:
 - `notes0?.md` (up to 10 chunks, keep the digest compact: <= ~10K chars) are merged into `work/<ID>/notes_all.md` by `pipe.py outline`.
 - **Gemini only**: `pipe.py` / `verify.py` never call ChatGPT (`ALLOW_GPT` defaults to 0); `gpt`-stage prompts (outline/audit/story/webaudit) are sent to Gemini as fenced Markdown and unfenced automatically.
 - Gemini input limit ~20K chars: outline/story prompts are capped at 17.5K (the script raises if exceeded), audit/webaudit are auto-chunked at <=15.6K, verify chunks at <=15.6K (full prompt stays under 17.5K).
-- `pipe.chat()` normally reuses output files larger than five bytes. Second-pass verification checks the cache separately.
+- `pipe.chat()` checks cached responses before sending a request.
 - Gemini requests pick Neon when the mode picker exists and fall back to `--no-model` otherwise (`pipe.chat()` handles this; the picker regex in your `web_chat.js` may need `[/Neon/]` after Gemini UI changes).
 - **Rate limit**: when Google answers with `google.com/sorry`, `pipe.chat()` raises a clear "rate-limited" error instead of retrying blindly — wait 30–60+ min, then rerun the same command (finished outputs are skipped). Never switch to GPT.
 - **Stale locks**: `.lock-<site>` holds the owner PID; a lock left by a killed/timed-out run is reclaimed automatically on the next run.
