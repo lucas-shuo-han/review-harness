@@ -128,8 +128,8 @@ python verify.py web <ID>-WEB <ID> <n_sections> --topic "<course topic>"
 - 环境变量：`SITE=gemini`（默认，也是唯一选项；`ALLOW_GPT=1` 才允许 `gpt`）；`TAG` 输出后缀。
 - 审核规则：只报「确实错误或会误导考试」的陈述/公式/数字/代码/图内容；重新推导数值例子；不报缺少 caveat、风格、常规课程简化；每条 `### A1. item/section — title` + Source（逐字单行）/Why/Corrected；**无错误时必须精确回答 `NO ERRORS`**。
 - 分片：Gemini ≤15,600 字符/片（连同提示词仍 < 17.5K 硬上限；模型上限 ~20K）；GPT ≤40,000。结果写 `work/verify/<key>[.<i>][TAG].audit.md` 与合并版 `<key>[TAG].audit.md`；最后打印 `GATE PASS/FAIL`。
-- 缓存按 key、分片编号和 `TAG` 复用，不区分 PDF 和 Web。两者必须用不同的 key，否则可能跳过审稿。
-- A 类（确定错误）必须修后重审。优先用 `pipe.py fix` 或直接最小编辑。手动改稿后，换用新的 `TAG` 或 key 再跑 `verify.py`。
+- PDF 和 Web 使用不同的 key，避免审稿记录互相覆盖。旧版脚本还可能误用同一路径下的审稿结果。
+- A 类（确定错误）必须修后重审。优先用 `pipe.py fix` 或直接最小编辑。改稿后如需保留旧记录，可换用新的 `TAG` 或 key 再跑 `verify.py`。
 
 ## 6b. 一键闭环（run_all.py）
 

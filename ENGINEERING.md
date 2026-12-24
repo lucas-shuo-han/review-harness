@@ -79,8 +79,8 @@ python verify.py web <ID>-WEB <ID> <n_sections> --topic "<topic>"
 python run_all.py <ID> [all|pdf|web] [--max-rounds 2] [--no-deploy]
 ```
 
-- 门禁：PDF 和 Web 分别验收。每次仅检查当前 key 和 `TAG` 对应的本轮分片（`work/verify/<key>.<i>[TAG].audit.md`）。至少有一个分片且每片都含 `NO ERRORS` 时打印 `GATE PASS`，退出码 0，否则打印 `GATE FAIL`。
-- `verify.py` 分片 ≤15.6K（整条 prompt < 17.5K）。缓存按 key、分片编号和 `TAG` 复用，不区分 PDF 和 Web。两者应像 `run_all.py` 一样使用不同的 key。手动改稿后，换用新的 `TAG` 或 key 再审。
+- 门禁：`work/verify/<key>.*.audit.md` 全部含 `NO ERRORS` → 打印 `GATE PASS`，退出码 0；否则 `GATE FAIL`。
+- `verify.py` 分片 ≤15.6K（整条 prompt < 17.5K）；`TAG` 可换分片后缀；改了源文件要先删失败分片的旧产物 `work/verify/<key>.<i>*`（`run_all.py` 自动做）。
 - `run_all.py`：按序跑阶段 → `verify` → 失败时收集失败分片里的 `### A/B` 条目 → `vfix<r>_` OLD/NEW 修复 → 重编译 / 重建 → 删失败分片旧产物 → 重审（默认最多再 2 轮）→ `deploy_build.py` → `check_page.cjs`；`--no-deploy` 跳过最后两步；退出码 0 才算全过。所有已完成产物被 `pipe.chat()` 缓存跳过，可断点续跑。
 
 ```mermaid

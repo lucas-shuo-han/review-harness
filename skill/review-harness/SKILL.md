@@ -71,7 +71,7 @@ node hx.js archive 61C-S05                          # raw/61C-S05.md + .json；�
    python verify.py pdf <ID>-PDF work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
    python verify.py web <ID>-WEB <ID> <n_sections> --topic "<course topic>"
    ```
-   PDF 和 Web 要用不同的 key，否则会复用同一分片的审稿结果。手动改稿后，换用新的 `TAG` 或 key 再审。
+   PDF 和 Web 使用不同的 key，避免审稿记录互相覆盖。旧版脚本还可能误用同一路径下的审稿结果。改稿后如需保留旧记录，可换用新的 `TAG` 或 key 再审。
    PDF 和 Web 各自本轮的每个分片 `work/verify/<key>.<i>[TAG].audit.md` 都必须含 `NO ERRORS`（`SITE=gemini`，Gemini-only，可选 `TAG`）。`webaudit` / `verify web` 会带上各 widget 的渲染文本、控件与 spec（不含 JS），一并审计。
    **一键闭环**：`python run_all.py <ID> all`（或 `pdf` / `web` 分段）按序跑完整条流水线；verify 失败时自动收集失败分片 → Gemini 修复 → 重编译/重建 → 删旧分片 → 重审（`--max-rounds`，默认 2 轮）→ `deploy_build.py` → `check_page.cjs`；退出码 0 才表示全部门禁通过，中途被杀重跑同一命令即可续跑。
 6. **组装**：`python deploy_build.py` 读取 `configs/*.json` 里有 `deploy` 块的条目 → `deploy/<course>/<slug>.html`、`<course>-<slug>.pdf`、`index.html`。

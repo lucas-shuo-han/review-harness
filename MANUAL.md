@@ -303,7 +303,7 @@ node hx.js archive CS170-S02
    python verify.py pdf <ID>-PDF work/<ID>/tex/<tex>.tex --figs work/<ID>/tex/figs --topic "<course topic>"
    python verify.py web <ID>-WEB <ID> <n_sections> --topic "<course topic>"
    ```
-   PDF 和 Web 要用不同的 key，否则会复用同一分片的审稿结果。手动改稿后，换用新的 `TAG` 或 key 再审。
+   PDF 和 Web 使用不同的 key，避免审稿记录互相覆盖。旧版脚本还可能误用同一路径下的审稿结果。改稿后如需保留旧记录，可换用新的 `TAG` 或 key 再审。
    必须全是 `NO ERRORS`；
 7. `python deploy_build.py` 组装 `deploy/<course>/`；`node check_page.cjs deploy/<course>/<slug>.html --pdf deploy/<course>/<course>-<slug>.pdf --shots shots/ --json qa.json` 浏览器验收；门禁通过再发布。
 
