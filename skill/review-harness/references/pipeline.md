@@ -15,6 +15,8 @@
 
 环境变量（可选）：`WEB_CHAT_JS`（强 Chat 发送适配器路径，默认 `~/.qoder-cn/skills/chat/web_chat.js` → `~/.claude/...` → `~/.Codex/...`；换 Chat 见 §11）、`TECTONIC`（默认 `D:/miniconda/Library/bin/tectonic.exe` 若存在，否则 `tectonic`）、`TECTONIC_CACHE_DIR`、`SITE=gemini`、`TAG`、`QODERCLICN`（本地模型 CLI 可执行文件，默认 `~/.qoder-cn/bin/qoderclicn/qoderclicn.exe`）、`QODER_MODEL_DS` / `QODER_MODEL_GLM`（`ds` / `glm` lane 的模型 id，默认 `DeepSeek-Flash` / `GLM-5.3-Flash`；其它 lane 名原样传给 CLI）、`QODER_TIMEOUT`（毫秒，单次本地模型超时，默认 30 分钟）、`WIDGET_MODEL`（默认 `ds`，直接用 DeepSeek-Flash 生 widget；设 `glm` 先试 GLM-5.3-Flash）、`WIDGET_TIMEOUT`（秒，GLM widget 超时，默认 900）、`MAX_PROMPT` 固定 17500。**默认只用 Gemini**：`ALLOW_GPT` 默认 0，`pipe.py` / `verify.py` 不会调用 ChatGPT；`gpt` 阶段自动改走 Gemini（fenced Markdown，自动去围栏）。只有用户明确说 ChatGPT 可用时才设 `ALLOW_GPT=1`。
 
+Bohrium 模型网关（可选替代强 Chat 与本地 CLI）：把 `WEB_CHAT_JS` 指向 `starter/bohrium_chat.js` 的绝对路径即可让强 Chat 与 audits 走 Bohrium OpenAI 兼容接口；设 `QODER_BACKEND=bohrium` 则 `q.js` 的 widget / figure lanes 改走 Bohrium（不设时 Qoder CLI 默认行为不变）。相关变量：`BOHRIUM_API_KEY`（回退读取环境变量 `API_KEY`，切勿写入文件或提交仓库）、`BOHRIUM_BASE_URL`（默认 `https://open.bohrium.com/openapi/model-gateway/v1`）、`BOHRIUM_MODEL`（默认 `deepseek-v4.1-flash`）、`BOHRIUM_MODEL_GEMINI` / `BOHRIUM_MODEL_GPT`、`BOHRIUM_MODEL_DS` / `BOHRIUM_MODEL_GLM`、`BOHRIUM_MAX_TOKENS`（默认省略 `max_tokens` 与 `temperature`）。示例：`$env:WEB_CHAT_JS="D:/repo/starter/bohrium_chat.js"; $env:QODER_BACKEND="bohrium"`（Bash 用 `export WEB_CHAT_JS=/abs/starter/bohrium_chat.js QODER_BACKEND=bohrium`）。`pipe.py` 的 `MAX_PROMPT = 17500` 与 15600 分块上限仍保留，对该网关安全保守。
+
 ---
 
 ## 0. 准备（一次）
